@@ -1563,23 +1563,26 @@ function get_nonlinobj_op(
     nc, neq, ng = con.nc, con.neq, length(con.i_g)
     nŴ, nV̂, nX̂, nÂ, ng, nZ̃ = He*nx̂, He*nym, He*nx̂, He*na, length(con.i_g), length(estim.Z̃)
     nK̄, nU, nŶ = He*nk̄, He*nu, He*nŷ
-    nŴe, nX̂e, nV̂e = (He+1)*nx̂, (He+1)*nx̂, (He+1)*nym
+    nŴe, nX̂e, nÂe, nV̂e = (He+1)*nx̂, (He+1)*nx̂, (He+1)*na, (He+1)*nym
     strict = Val(true)
     J::Vector{JNT}                      = zeros(JNT, 1)
     x̂0arr::Vector{JNT}, x̄::Vector{JNT}  = zeros(JNT, nx̂),  zeros(JNT, nx̂)
     â0arr::Vector{JNT}, Â0::Vector{JNT} = zeros(JNT, na),  zeros(JNT, nÂ)
     Ŵ::Vector{JNT}                      = zeros(JNT, nŴ)
     V̂::Vector{JNT},     X̂0::Vector{JNT} = zeros(JNT, nV̂),  zeros(JNT, nX̂)
-    Ŵe::Vector{JNT}                     = zeros(JNT, nŴe)
-    V̂e::Vector{JNT},    X̂e::Vector{JNT} = zeros(JNT, nV̂e), zeros(JNT, nX̂e)
+    Ŵe::Vector{JNT},    V̂e::Vector{JNT} = zeros(JNT, nŴe), zeros(JNT, nV̂e)
+    X̂e::Vector{JNT},    Âe::Vector{JNT} = zeros(JNT, nX̂e), zeros(JNT, nÂe)
     K̄::Vector{JNT}                      = zeros(JNT, nK̄)
     Û0::Vector{JNT},    Ŷ0::Vector{JNT} = zeros(JNT, nU),  zeros(JNT, nŶ)
     Ûi::Vector{JNT}                     = zeros(JNT, nU)
     gc::Vector{JNT},    g::Vector{JNT}  = zeros(JNT, nc),  zeros(JNT, ng)
     geq::Vector{JNT}                    = zeros(JNT, neq)
-    function J!(Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq)
+    function J!(
+        Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq
+    )
         update_predictions!(
-            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+            estim, Z̃
         )
         return obj_nonlinprog(estim, model, x̄, V̂, Ŵ, Z̃)
     end
@@ -1587,7 +1590,7 @@ function get_nonlinobj_op(
     J_cache = (
         Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
         Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-        Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+        Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
         Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
         Cache(gc), Cache(g), Cache(geq)
     )
@@ -1686,15 +1689,15 @@ function get_nonlincon_oracle(
     ngi = sum(con.i_g)
     nŴ, nV̂, nX̂, nÂ, nZ̃ = He*nx̂, He*nym, He*nx̂, He*na, length(estim.Z̃)
     nK̄, nU, nŶ = He*nk̄, He*nu, He*nŷ
-    nŴe, nX̂e, nV̂e = (He+1)*nx̂, (He+1)*nx̂, (He+1)*nym
+    nŴe, nX̂e, nÂe, nV̂e = (He+1)*nx̂, (He+1)*nx̂, (He+1)*na, (He+1)*nym
     strict = Val(true)
     myInf                                 = convert(JNT, Inf)
     x̂0arr::Vector{JNT}, x̄::Vector{JNT}    = zeros(JNT, nx̂),  zeros(JNT, nx̂)
     â0arr::Vector{JNT}, Â0::Vector{JNT}   = zeros(JNT, na),  zeros(JNT, nÂ)
     Ŵ::Vector{JNT}                        = zeros(JNT, nŴ)
     V̂::Vector{JNT},     X̂0::Vector{JNT}   = zeros(JNT, nV̂),  zeros(JNT, nX̂)
-    Ŵe::Vector{JNT}                       = zeros(JNT, nŴe)
-    V̂e::Vector{JNT},    X̂e::Vector{JNT}   = zeros(JNT, nV̂e), zeros(JNT, nX̂e)
+    Ŵe::Vector{JNT},    V̂e::Vector{JNT}   = zeros(JNT, nŴe), zeros(JNT, nV̂e)
+    X̂e::Vector{JNT},    Âe::Vector{JNT}   = zeros(JNT, nX̂e), zeros(JNT, nÂe)
     K̄::Vector{JNT}                        = zeros(JNT, nK̄)
     Û0::Vector{JNT},    Ŷ0::Vector{JNT}   = zeros(JNT, nU),  zeros(JNT, nŶ)
     Ûi::Vector{JNT}                       = zeros(JNT, nU)
@@ -1703,18 +1706,22 @@ function get_nonlincon_oracle(
     gi::Vector{JNT}                       = zeros(JNT, ngi)
     λi::Vector{JNT},    λeq::Vector{JNT}  = rand(JNT, ngi),  rand(JNT, neq)
     # -------------- inequality constraint: nonlinear oracle -------------------------
-    function gi!(gi, Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq)
+    function gi!(
+        gi, Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq
+    )
         update_predictions!(
-            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+            estim, Z̃
         )
         gi .= @views g[i_g]
         return nothing
     end
     function ℓ_gi(
-        Z̃, λi, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, gi
+        Z̃, λi, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, gi
     )
         update_predictions!(
-            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+            estim, Z̃
         )
         gi .= @views g[i_g]
         return dot(λi, gi)
@@ -1723,7 +1730,7 @@ function get_nonlincon_oracle(
     ∇gi_cache = (
         Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
         Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-        Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+        Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
         Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
         Cache(gc), Cache(g), Cache(geq)
     )
@@ -1737,7 +1744,7 @@ function get_nonlincon_oracle(
         ∇²gi_cache = (
             Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
             Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-            Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+            Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
             Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
             Cache(gc), Cache(g), Cache(geq),
             Cache(gi)
@@ -1785,17 +1792,21 @@ function get_nonlincon_oracle(
         eval_hessian_lagrangian      = isnothing(hess) ? nothing          : ∇²gi_func!
     )
     # ------------- equality constraints : nonlinear oracle ------------------------------
-    function geq!(geq, Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g)
+    function geq!(
+        geq, Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g
+    )
         update_predictions!(
-            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+            estim, Z̃
         )
         return nothing
     end
     function ℓ_geq(
-        Z̃, λeq, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq
+        Z̃, λeq, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq
     )
         update_predictions!(
-            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+            estim, Z̃
         )
         return dot(λeq, geq)
     end
@@ -1803,7 +1814,7 @@ function get_nonlincon_oracle(
     ∇geq_cache = (
         Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
         Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-        Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+        Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
         Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
         Cache(gc), Cache(g)
     )
@@ -1816,7 +1827,7 @@ function get_nonlincon_oracle(
         ∇²geq_cache = (
             Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
             Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-            Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+            Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
             Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
             Cache(gc), Cache(g), Cache(geq)
         )

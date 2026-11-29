@@ -235,13 +235,13 @@ function addinfo!(info, estim::MovingHorizonEstimator{NT}, model::SimModel) wher
     ngi = sum(con.i_g)
     nV̂, nX̂, nÂ, nŴ = He*nym, He*nx̂, He*na, He*nx̂
     nK̄, nU, nŶ = He*nk̄, He*nu, He*nŷ
-    nŴe, nX̂e, nV̂e = (He+1)*nx̂, (He+1)*nx̂, (He+1)*nym
+    nŴe, nX̂e, nÂe, nV̂e = (He+1)*nx̂, (He+1)*nx̂, (He+1)*na, (He+1)*nym
     x̂0arr, x̄  = zeros(NT, nx̂), zeros(NT, nx̂)
     â0arr, Â0 = zeros(NT, na), zeros(NT, nÂ)
     Ŵ         = zeros(NT, nŴ)
     V̂, X̂0     = zeros(NT, nV̂),  zeros(NT, nX̂)
-    Ŵe        = zeros(NT, nŴe)
-    V̂e, X̂e    = zeros(NT, nV̂e), zeros(NT, nX̂e)
+    Ŵe, V̂e    = zeros(NT, nŴe), zeros(NT, nV̂e) 
+    X̂e, Âe    = zeros(NT, nX̂e), zeros(NT, nÂe)
     K̄         = zeros(NT, nK̄)
     Û0, Ŷ0    = zeros(NT, nU),  zeros(NT, nŶ)
     Ûi        = zeros(NT, nU)
@@ -251,13 +251,14 @@ function addinfo!(info, estim::MovingHorizonEstimator{NT}, model::SimModel) wher
     J_cache = (
         Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
         Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-        Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+        Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
         Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
         Cache(gc), Cache(g), Cache(geq)
     )
-    function J!(Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq)
+    function J!(Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq)
         update_predictions!(
-            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+            estim, Z̃
         )
         return obj_nonlinprog(estim, model, x̄, V̂, Ŵ, Z̃)
     end
@@ -274,13 +275,16 @@ function addinfo!(info, estim::MovingHorizonEstimator{NT}, model::SimModel) wher
     ∇g_cache = (
         Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
         Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-        Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+        Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
         Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
         Cache(gc), Cache(g), Cache(geq)
     )
-    function gi!(gi, Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq)
+    function gi!(
+        gi, Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq
+    )
         update_predictions!(
-            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+            estim, Z̃
         )
         gi .= @views g[i_g]
         return nothing
@@ -306,16 +310,17 @@ function addinfo!(info, estim::MovingHorizonEstimator{NT}, model::SimModel) wher
         ∇²g_cache = (
             Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
             Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-            Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+            Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
             Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
             Cache(gc), Cache(g), Cache(geq),
             Cache(gi)
         )
         function ℓ_gi(
-            Z̃, λi, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, gi
+            Z̃, λi, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, gi
         )
             update_predictions!(
-                x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+                x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+                estim, Z̃
             )
             gi .= @views g[i_g]
             return dot(λi, gi)
@@ -330,13 +335,16 @@ function addinfo!(info, estim::MovingHorizonEstimator{NT}, model::SimModel) wher
     ∇geq_cache = (
         Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
         Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-        Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+        Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
         Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
         Cache(gc), Cache(g)
     )
-    function geq!(geq, Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g)
+    function geq!(
+        geq, Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g
+    )
         update_predictions!(
-            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+            estim, Z̃
         )
         return nothing
     end
@@ -361,15 +369,16 @@ function addinfo!(info, estim::MovingHorizonEstimator{NT}, model::SimModel) wher
         ∇²geq_cache = (
             Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
             Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-            Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+            Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
             Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
             Cache(gc), Cache(g), Cache(geq)
         )
         function ℓ_geq(
-            Z̃, λeq, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq
+            Z̃, λeq, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq
         )
             update_predictions!(
-                x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+                x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+                estim, Z̃
             )
             return dot(λeq, geq)
         end
@@ -911,7 +920,7 @@ end
 
 """
     update_predictions!(
-        x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+        x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
         estim::MovingHorizonEstimator, Z̃
     ) -> nothing
 
@@ -920,7 +929,7 @@ Update in-place the vectors for the predictions of `estim` estimator at decision
 The method mutates all the arguments before `estim` argument.
 """
 function update_predictions!(
-    x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+    x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
     estim::MovingHorizonEstimator, Z̃
 )
     model, transcription = estim.model, estim.transcription
@@ -931,9 +940,9 @@ function update_predictions!(
     V̂, X̂0, Â0 = predict_mhe!(
         V̂, X̂0, Â0, Û0, Ûi, K̄, Ŷ0, estim, model, transcription, x̂0arr, â0arr, Ŵ, Z̃
     )
-    Ŵe, V̂e, X̂e = extended_vectors!(Ŵe, V̂e, X̂e, estim, Ŵ, V̂, X̂0, x̂0arr)
+    Ŵe, V̂e, X̂e, Âe = extended_vectors!(Ŵe, V̂e, X̂e, Âe, estim, Ŵ, V̂, X̂0, Â0, x̂0arr, â0arr)
     ε   = getslack(estim, Z̃)
-    gc  = con_custom_mhe!(gc, estim, X̂e, V̂e, Ŵe, x̄, ε) 
+    gc  = con_custom_mhe!(gc, estim, X̂e, Âe, V̂e, Ŵe, x̄, ε) 
     g   = con_nonlinprog_mhe!(g, estim, model, transcription, X̂0, V̂, gc, ε)
     geq = con_nonlinprogeq_mhe!(
         geq, X̂0, Û0, Ûi, K̄, estim, model, transcription, x̂0arr, â0arr, Ŵ, Z̃
@@ -943,8 +952,8 @@ end
 
 """
     extended_vectors!(
-        Ŵe, V̂e, X̂e, estim::MovingHorizonEstimator, Ŵ, V̂, X̂0, x̂0arr
-    ) -> Ŵe, V̂e, X̂e
+        Ŵe, V̂e, X̂e, Âe, estim::MovingHorizonEstimator, Ŵ, V̂, X̂0, Â0, x̂0arr, â0arr
+    ) -> Ŵe, V̂e, X̂e, Âe
 
 Compute the extended `Ŵe, V̂e` and `X̂e` vectors for NLP using the `Ŵ, V̂` and `X̂0` vectors.
 
@@ -952,12 +961,17 @@ See [`MovingHorizonEstimator`](@ref) for the definition of the vectors, the exac
 steps of the samples in them and the missing values with `NaN`s. The method mutates all
 the arguments before `estim` argument.
 """
-function extended_vectors!(Ŵe, V̂e, X̂e, estim::MovingHorizonEstimator, Ŵ, V̂, X̂0, x̂0arr)
-    nym, nŵ, nx̂ = estim.nym, estim.nx̂, estim.nx̂
+function extended_vectors!(
+    Ŵe, V̂e, X̂e, Âe, 
+    estim::MovingHorizonEstimator, Ŵ, V̂, X̂0, Â0, x̂0arr, â0arr
+)
+    nym, nŵ, nx̂, na = estim.nym, estim.nx̂, estim.nx̂, get_na(estim.model)
     Ŵe[1:end-nŵ]            .= Ŵ
     Ŵe[end-nŵ+1:end]        .= NaN
     X̂e[1:nx̂]                .= x̂0arr .+ estim.x̂op
     X̂e[nx̂+1:end]            .= X̂0 .+ estim.X̂op
+    Âe[1:na]                .= â0arr  # no operating points for algebraic var. a
+    Âe[na+1:end]            .= Â0
     if estim.direct
         V̂e[1:nym]           .= NaN
         V̂e[1+nym:end]       .= V̂
@@ -965,30 +979,32 @@ function extended_vectors!(Ŵe, V̂e, X̂e, estim::MovingHorizonEstimator, Ŵ,
         V̂e[1:end-nym]       .= V̂
         V̂e[end-nym+1:end]   .= NaN
     end
-    return Ŵe, V̂e, X̂e
+    return Ŵe, V̂e, X̂e, Âe
 end
 
 
 """
-    con_custom_mhe!(gc, estim::MovingHorizonEstimator, X̂e, V̂e, Ŵe, x̄, ε) -> gc
+    con_custom_mhe!(gc, estim::MovingHorizonEstimator, X̂e, Âe, V̂e, Ŵe, x̄, ε) -> gc
 
 Evaluate the custom inequality constraint `gc` in-place for [`MovingHorizonEstimator`](@ref).
 """
-function con_custom_mhe!(gc, estim::MovingHorizonEstimator, X̂e, V̂e, Ŵe, x̄, ε) 
+function con_custom_mhe!(gc, estim::MovingHorizonEstimator, X̂e, Âe, V̂e, Ŵe, x̄, ε) 
     if estim.con.nc > 0
         P̄ = estim.P̂arr_old
         Nk = estim.Nk[]
         Ue, Yem, De = estim.Ue, estim.Yem, estim.De
         if Nk < estim.He
             # avoid views since allocations only when Nk < He and we want fast mul!:
-            nX̂e, nŴe, nYem = (Nk+1)*estim.nx̂, (Nk+1)*estim.nx̂, (Nk+1)*estim.nym
-            nUe, nDe       = (Nk+1)*estim.model.nu, (Nk+1)*estim.model.nd
+            nX̂e, nÂe    = (Nk+1)*estim.nx̂, (Nk+1)*get_na(estim.model)
+            nŴe, nYem   = (Nk+1)*estim.nx̂, (Nk+1)*estim.nym
+            nUe, nDe    = (Nk+1)*estim.model.nu, (Nk+1)*estim.model.nd
             Ue, Yem, De = estim.Ue[1:nUe], estim.Yem[1:nYem], estim.De[1:nDe]
-            X̂e, V̂e, Ŵe  = X̂e[1:nX̂e], V̂e[1:nYem], Ŵe[1:nŴe]
+            X̂e, Âe = X̂e[1:nX̂e],  Âe[1:nÂe]
+            V̂e, Ŵe = V̂e[1:nYem], Ŵe[1:nŴe]
         else
             Ue, Yem, De = estim.Ue, estim.Yem, estim.De
         end
-        estim.con.gc!(gc, X̂e, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, estim.p, ε)
+        estim.con.gc!(gc, X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, estim.p, ε)
     end 
     return gc
 end
