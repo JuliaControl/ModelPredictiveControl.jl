@@ -1013,7 +1013,7 @@ end
     mhe15 = MovingHorizonEstimator(linmodel; He=1, σP_0, covestim)
     @test mhe15.cov.invP̄ ≈ inv(covestim.cov.P̂)
 
-    function gcl(X̂e, _ , _ , _ , _ , _ , _ , _ , nc, ε)
+    function gcl(X̂e, _ , _ , _ , _ , _ , _ , _ , _ , nc, ε)
         gc = X̂e .- 100 .- ε   
         return [gc; zeros(nc .- length(X̂e))]
     end
@@ -1892,7 +1892,7 @@ end
 
     linmodel2 = LinModel(sys, Ts, i_u=[1,2], i_d=[3])
     linmodel2 = setop!(linmodel2, uop=[10,50], yop=[50,30], dop=[5])
-    function gclv!(LHS, X̂e, _, _, _, _, _, _, _, nx̂, _ )
+    function gclv!(LHS, X̂e, _, _, _, _, _, _, _, _, nx̂, _ )
         nc_Nk = length(X̂e) ÷ nx̂
         LHS .= 0 # for when Nk < He, fill unused values with 0s
         for i in 1:nc_Nk
@@ -1907,7 +1907,7 @@ end
     x̂ = updatestate!(mhe, [10, 50], [50, 30], [5])
     @test x̂[1] ≈ 0.5 atol = 5e-2
 
-    function gcln!(LHS, _, _, Ŵe, _, _, _, _,_, nx̂, _)
+    function gcln!(LHS, _, _, _, Ŵe, _, _, _, _,_, nx̂, _)
             LHS .= Ŵe[1:nx̂]
         return nothing
     end
@@ -1980,7 +1980,7 @@ end
     h = (x,d,model)   -> model.C*x + model.Dd*d
     nonlinmodel2 = NonLinModel(f, h, Ts, 2, 4, 2, 1, solver=nothing, p=linmodel2)
     nonlinmodel2 = setop!(nonlinmodel2, uop=[10,50], yop=[50,30], dop=[5])
-    function gcnlv!(LHS, X̂e, _, _, _, _, _, _, _, nx̂, _)
+    function gcnlv!(LHS, X̂e, _, _, _, _, _, _, _, _, nx̂, _)
         nc_Nk = length(X̂e) ÷ nx̂
         LHS .= 0 # for when Nk < He, fill unused values with 0s
         for i in 1:nc_Nk
@@ -1995,7 +1995,7 @@ end
     x̂ = updatestate!(mhe2, [10, 50], [50, 30], [5])
     @test x̂[1] ≈ 0.5 atol = 5e-2
 
-    function gclnl!(LHS, _, _, Ŵe, _, _, _, _,_, nx̂, _)
+    function gclnl!(LHS, _, _, _, Ŵe, _, _, _, _,_, nx̂, _)
             LHS .= Ŵe[1:nx̂]
         return nothing
     end
