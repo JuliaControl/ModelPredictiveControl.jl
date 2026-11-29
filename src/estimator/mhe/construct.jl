@@ -282,7 +282,7 @@ however, since it minimizes the following objective function at each discrete ti
 ```
 subject to [`setconstraint!`](@ref) bounds and the custom nonlinear inequality constraints:
 ```math
-\mathbf{g_c}(\mathbf{X̂_e, V̂_e, Ŵ_e, U_e, Y_e^m, D_e, P̄, x̄, p}, ε) ≤ \mathbf{0}
+\mathbf{g_c}(\mathbf{X̂_e, Â_e, V̂_e, Ŵ_e, U_e, Y_e^m, D_e, P̄, x̄, p}, ε) ≤ \mathbf{0}
 ```
 and in which the arrival costs are evaluated from the states estimated at time ``k-N_k``:
 ```math
@@ -309,13 +309,13 @@ The chosen [`TranscriptionMethod`](@ref) determines the content of the decision 
 and ``\mathbf{Ŵ}``). The vectors ``\mathbf{Ŵ}`` and ``\mathbf{V̂}`` respectively encompass 
 the estimated process noises ``\mathbf{ŵ}(k-j+p)`` and sensor noises ``\mathbf{v̂}(k-j+1)``
 from ``j=N_k`` to ``1``. The arguments of ``\mathbf{g_c}`` include the extended vectors of
-the estimated states ``\mathbf{X̂_e}``, estimated sensor noises ``\mathbf{V̂_e}``,  estimated
-process noises ``\mathbf{Ŵ_e}``, manipulated inputs ``\mathbf{U_e}``, measured outputs 
-``\mathbf{Y_e^m}`` and measured disturbances ``\mathbf{D_e}``. The Extended Help details all
-these vectors, the slack variable ``ε`` and the estimation of the covariance at arrival 
-``\mathbf{P̂}_{k-N_k}(k-N_k+p)``. If the keyword argument `direct=true` (default value), the
-constant ``p=0`` in the equations above, and the MHE is in the current form. Else ``p=1``,
-leading to the prediction form.
+the estimated states ``\mathbf{X̂_e}``, estimated algebraic variables ``\mathbf{Â_e}``, 
+estimated sensor noises ``\mathbf{V̂_e}``,  estimated process noises ``\mathbf{Ŵ_e}``,
+manipulated inputs ``\mathbf{U_e}``, measured outputs ``\mathbf{Y_e^m}`` and measured
+disturbances ``\mathbf{D_e}``. The Extended Help details all these vectors, the slack
+variable ``ε`` and the estimation of the covariance at arrival ``\mathbf{P̂}_{k-N_k}(k-N_k+p)``.
+If the keyword argument `direct=true` (default value), the constant ``p=0`` in the equations
+above, and the MHE is in the current form. Else ``p=1``, leading to the prediction form.
 
 See [`UnscentedKalmanFilter`](@ref) for details on the augmented process model and 
 ``\mathbf{R̂}, \mathbf{Q̂}`` covariances. This estimator allocates a fair amount of memory 
@@ -352,9 +352,9 @@ at each time step for the optimization.
 - `σPint_ym_0=fill(1,sum(nint_ym))` or *`sigmaPint_ym_0`* : same than `σP_0` but for the unmeasured
    disturbances at measured outputs ``\mathbf{P_{int_{ym}}}(0)`` (composed of integrators).
 - `Cwt=Inf` : slack variable weight ``C``, default to `Inf` meaning hard constraints only.
-- `gc=(_,_,_,_,_,_,_,_,_,_,_)->nothing` or `gc!` : custom nonlinear inequality constraint function 
-   ``\mathbf{g_c}(\mathbf{X̂_e, V̂_e, Ŵ_e, U_e, Y_e^m, D_e, P̄, x̄, p}, ε)``, mutating or not 
-   (details in Extended Help).
+- `gc=(_,_,_,_,_,_,_,_,_,_,_,_)->nothing` or `gc!` : custom nonlinear inequality constraint function 
+   ``\mathbf{g_c}(\mathbf{X̂_e, Â_e, V̂_e, Ŵ_e, U_e, Y_e^m, D_e, P̄, x̄, p}, ε)``, mutating or
+   not (details in Extended Help).
 - `nc=0` : number of custom nonlinear inequality constraints.
 - `p=model.p` : ``\mathbf{g_c}`` functions parameter ``\mathbf{p}`` (any type).
 - `transcription=default_transcription(model)` : a [`TranscriptionMethod`](@ref) object,
@@ -463,6 +463,7 @@ MovingHorizonEstimator estimator with a sample time Ts = 5.0 s:
     | ARGUMENT           | SIZE            | FIRST SAMPLE    | LAST SAMPLE     | MISSING SAMPLES    |
     | :---------------   | :-------------- | :-------------- | :-------------- | :----------------- |
     | ``\mathbf{X̂_e}``   | `((Nk+1)*nx̂,)`  | ``k - N_k + p`` | ``k + p``       | —                  |
+    | ``\mathbf{Â_e}``   | `((Nk+1)*na,)`  | ``k - N_k + p`` | ``k + p``       | —                  |
     | ``\mathbf{V̂_e}``   | `((Nk+1)*nym,)` | ``k - N_k + p`` | ``k + p``       | ``k - N_k, k + 1`` |
     | ``\mathbf{Ŵ_e}``   | `((Nk+1)*nx̂,)`  | ``k - N_k + p`` | ``k + p``       | ``k + p``          |
     | ``\mathbf{U_e}``   | `((Nk+1)*nu,)`  | ``k - N_k + p`` | ``k + p``       | ``k + p``          |
@@ -474,13 +475,13 @@ MovingHorizonEstimator estimator with a sample time Ts = 5.0 s:
     | ``ε``              | `()`            | —               | —               | —                  |
 
     If `LHS` represents the result of the left-hand side in the inequality 
-    ``\mathbf{g_c}(\mathbf{X̂_e, V̂_e, Ŵ_e, U_e, Y_e^m, D_e, P̄, x̄, p}, ε) ≤ \mathbf{0}``,
+    ``\mathbf{g_c}(\mathbf{X̂_e, Â_e, V̂_e, Ŵ_e, U_e, Y_e^m, D_e, P̄, x̄, p}, ε) ≤ \mathbf{0}``,
     the function `gc` can be implemented in two possible ways:
     
-    1. **Non-mutating function** (out-of-place): define it as `gc(X̂e, V̂e, Ŵe, Ue, Yem, De, 
+    1. **Non-mutating function** (out-of-place): define it as `gc(X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, 
        P̄, x̄, p, ε) -> LHS`. This syntax is simple and intuitive but it allocates more memory.
-    2. **Mutating function** (in-place): define it as `gc!(LHS, X̂e, V̂e, Ŵe, Ue, Yem, De, P̄,
-       x̄, p, ε) -> nothing`. This syntax reduces the allocations and potentially the
+    2. **Mutating function** (in-place): define it as `gc!(LHS, X̂e, Âe, V̂e, Ŵe, Ue, Yem, De,
+       P̄, x̄, p, ε) -> nothing`. This syntax reduces the allocations and potentially the
        computational burden as well.
 
     The keyword argument `nc` is the number of elements in `LHS`, and `gc!`, an alias for
@@ -490,7 +491,7 @@ MovingHorizonEstimator estimator with a sample time Ts = 5.0 s:
     on the state estimate at the beginning of the window ``k-N_k+p``, that is, in the past.
     It is not the same as the current estimate covariance ``\mathbf{P̂}_k(k)``, a value not
     computed by the MHE (contrarily to e.g. the [`KalmanFilter`](@ref)). Three keyword
-    arguments specify its initial value with ``\mathbf{P̂_i} =  \mathrm{diag}\{ \mathbf{P}(0),
+    arguments specify its initial value with ``\mathbf{P̂_i} = \mathrm{diag}\{ \mathbf{P}(0),
     \mathbf{P_{int_{u}}}(0), \mathbf{P_{int_{ym}}}(0) \}``. The initial state estimate
     ``\mathbf{x̂_i}`` can be manually specified with [`setstate!`](@ref), or automatically 
     with [`initstate!`](@ref) for [`LinModel`](@ref). Note the MHE with ``p=0`` is slightly
@@ -566,7 +567,7 @@ function MovingHorizonEstimator(
     sigmaPint_ym_0 = fill(1, max(sum(nint_ym), 0)),
     sigmaQint_ym   = fill(1, max(sum(nint_ym), 0)),
     Cwt::Real = Inf,
-    gc!::Function = (_,_,_,_,_,_,_,_,_,_,_) -> nothing,
+    gc!::Function = (_,_,_,_,_,_,_,_,_,_,_,_) -> nothing,
     gc ::Function = gc!,
     nc ::Int = 0,
     p = model.p,
@@ -600,7 +601,7 @@ end
 @doc raw"""
     MovingHorizonEstimator(
         model, He, i_ym, nint_u, nint_ym, P̂_0, Q̂, R̂, Cwt=Inf;
-        gc!=(_,_,_,_,_,_,_,_,_,_,_) -> nothing,
+        gc!=(_,_,_,_,_,_,_,_,_,_,_,_) -> nothing,
         gc=gc!,
         nc=0,
         transcription=default_transcription(model),
@@ -620,7 +621,7 @@ argument. If `isnothing(P̂_0)`, its value will be fetch in `covestim.cov.P̂`.
 """
 function MovingHorizonEstimator(
     model::SM, He, i_ym, nint_u, nint_ym, P̂_0, Q̂, R̂, Cwt=Inf;
-    gc!::Function = (_,_,_,_,_,_,_,_,_,_,_) -> nothing,
+    gc!::Function = (_,_,_,_,_,_,_,_,_,_,_,_) -> nothing,
     gc ::Function = gc!,
     nc = 0,
     p = model.p,
@@ -707,8 +708,8 @@ function validate_gc_mhe(NT, gc)
     ismutating = hasmethod(
         gc, 
         Tuple{
-        #   LHS,      , X̂e        , V̂e         , Ŵe
-            Vector{NT}, Vector{NT}, Vector{NT}, Vector{NT}, 
+        #   LHS,      , X̂e        , Âe        , V̂e        , Ŵe
+            Vector{NT}, Vector{NT}, Vector{NT}, Vector{NT}, Vector{NT}, 
         #   Ue        , Yem       , De         , P̄                 , x̄         , p  , ε    
             Vector{NT}, Vector{NT}, Vector{NT}, AbstractMatrix{NT}, Vector{NT}, Any, NT
         }
@@ -716,8 +717,8 @@ function validate_gc_mhe(NT, gc)
     isnonmutating = hasmethod(
         gc, 
         Tuple{
-        #   X̂e        , V̂e        , Ŵe
-            Vector{NT}, Vector{NT}, Vector{NT}, 
+        #   X̂e        , Âe        , V̂e        , Ŵe
+            Vector{NT}, Vector{NT}, Vector{NT}, Vector{NT}, 
         #   Ue        , Yem       , De        , P̄                 , x̄         , p  , ε
             Vector{NT}, Vector{NT}, Vector{NT}, AbstractMatrix{NT}, Vector{NT}, Any, NT
         }
@@ -725,11 +726,11 @@ function validate_gc_mhe(NT, gc)
     if !(ismutating || isnonmutating)
         error(
             "the custom constraint function has no method with type signature "*
-            "gc(X̂e::Vector{$(NT)}, V̂e::Vector{$(NT)}, Ŵe::Vector{$(NT)}, "*
+            "gc(X̂e::Vector{$(NT)}, Âe::Vector{$(NT)}, V̂e::Vector{$(NT)}, Ŵe::Vector{$(NT)}, "*
             "Ue::Vector{$(NT)}, Yem::Vector{$(NT)}, De::Vector{$(NT)}, "*
             "P̄::Vector{$(NT)}, x̄::Vector{$(NT)}, p::Any, ϵ::$(NT)) "*
             "or mutating form gc!(LHS::Vector{$(NT)}, "*
-            "X̂e::Vector{$(NT)}, V̂e::Vector{$(NT)}, Ŵe::Vector{$(NT)}, "*
+            "X̂e::Vector{$(NT)}, Âe::Vector{$(NT)}, V̂e::Vector{$(NT)}, Ŵe::Vector{$(NT)}, "*
             "Ue::Vector{$(NT)}, Yem::Vector{$(NT)}, De::Vector{$(NT)}, "*
             "P̄::Vector{$(NT)}, x̄::Vector{$(NT)}, p::Any, ϵ::$(NT))"
         )
@@ -743,8 +744,8 @@ function get_mutating_gc_mhe(NT, gc)
     gc! = if ismutating_gc
         gc
     else
-        function gc!(LHS, X̂e, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ϵ)
-            LHS .= gc(X̂e, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ϵ)
+        function gc!(LHS, X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ϵ)
+            LHS .= gc(X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ϵ)
             return nothing
         end
     end
