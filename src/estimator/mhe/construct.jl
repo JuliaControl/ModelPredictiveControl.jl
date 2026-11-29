@@ -229,7 +229,7 @@ struct MovingHorizonEstimator{
         P̂arr_old = copy(cov.P̂_0)
         Nk = [0]
         prepared = [false]
-        test_custom_function_mhe(NT, model, i_ym, He, gc!, nc, x̂op, p, direct)
+        test_custom_function_mhe(NT, model, i_ym, He, gc!, nc, nx̂, p, direct)
         # force computation of derivatives for the first NLP iteration:
         force∇J, force∇g, force∇geq = [true], [true], [true]
         buffer = StateEstimatorBuffer{NT}(
@@ -753,31 +753,38 @@ function get_mutating_gc_mhe(NT, gc)
 end
 
 """
-    test_custom_function_mhe(NT, model::SimModel, i_ym, He, gc!, nc, x̂op, p, direct) -> nothing
+    test_custom_function_mhe(NT, model::SimModel, i_ym, He, gc!, nc, nx̂, p, direct) -> nothing
 
 Test the custom functions `gc!` at the operating points.
 
 This function is called at the end of `MovingHorizonEstimator` construction. It warns the
-user if the custom constraint `gc!` function crashes at `model` operating points. It
-will also verify the custom function work with the growing windows, and with the `NaN` 
-values at the boundaries (see [`MovingHorizonEstimator`](@ref) Extended Help for details on
-the data windows). It should ease troubleshooting of simple bugs e.g.: the user forgets to
-set the `nc` argument.
+user if the custom constraint `gc!` function crashes at `model` initial guesses and
+operating points. It will also verify the custom function work with the growing windows, and
+with the `NaN` values at the boundaries (see [`MovingHorizonEstimator`](@ref) Extended Help
+for details on the data windows). It should ease troubleshooting of simple bugs e.g.: the
+user forgets to set the `nc` argument.
 """
-function test_custom_function_mhe(NT, model::SimModel, i_ym, He, gc!, nc, x̂op, p, direct)
-    nx̂, nŵ, nym = length(x̂op), length(x̂op), length(i_ym)
-    nu, nd = model.nu, model.nd
+function test_custom_function_mhe(NT, model::SimModel, i_ym, He, gc!, nc, nx̂, p, direct)
+    nŵ, nym = nx̂, length(i_ym)
+    nu, nd, na = model.nu, model.nd, get_na(model)
+    x̂s_0 = zeros(NT, nx̂)
+    x̂s_0[1:model.nx] .= model.xs_0
+    âs_0 = get_as_0(model)
     uop, dop, yop = model.uop, model.dop, model.yop
     yopm = yop[i_ym]
-    X̂e_He, V̂e_He,  Ŵe_He = repeat(x̂op, He+1), zeros(NT, (He+1)*nym), zeros(NT, (He+1)*nŵ)
-    Ue_He, Yem_He, De_He = repeat(uop, He+1), repeat(yopm, He+1),    repeat(dop, He+1)
+    X̂e_He, Âe_He = repeat(x̂s_0, He+1),    repeat(âs_0, He+1)
+    V̂e_He, Ŵe_He = zeros(NT, (He+1)*nym), zeros(NT, (He+1)*nŵ)
+    Ue_He, Yem_He, De_He = repeat(uop, He+1), repeat(yopm, He+1), repeat(dop, He+1)
     x̄ = zeros(NT, nx̂)
     P̄ = Hermitian(Matrix{NT}(I, nx̂, nx̂), :L)
     ε = zero(NT)
     gc = Vector{NT}(undef, nc) 
     try
         for i in 2:He+1
-            X̂e, V̂e, Ŵe  = X̂e_He[1:(i*nx̂)], V̂e_He[1:(i*nym)],  Ŵe_He[1:(i*nŵ)]
+            a = X̂e_He[1:(i*nx̂)]
+            b = Âe_He[1:(i*na)]
+            X̂e, Âe = X̂e_He[1:(i*nx̂)],  Âe_He[1:(i*na)]
+            V̂e, Ŵe = V̂e_He[1:(i*nym)], Ŵe_He[1:(i*nŵ)]
             Ue, Yem, De = Ue_He[1:(i*nu)], Yem_He[1:(i*nym)], De_He[1:(i*nd)]
             if direct
                 V̂e[1:nym] .= NaN
@@ -788,14 +795,14 @@ function test_custom_function_mhe(NT, model::SimModel, i_ym, He, gc!, nc, x̂op,
             end
             Ŵe[end-nŵ+1:end] .= NaN
             Ue[end-nu+1:end] .= NaN
-            gc!(gc, X̂e, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ε)
+            gc!(gc, X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ε)
             all(isfinite, gc) || error("the gc function returned non-finite values: gc = $gc")
         end
     catch err
         @warn(
             """
-            Calling the gc function with X̂e, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, ε arguments
-            fixed at x̂op=$x̂op, uop=$uop, yop=$yop, dop=$dop, 
+            Calling the gc function with X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, ε arguments
+            fixed at xs_0=$xs_0, as_0=$âs_0, uop=$uop, yop=$yop, dop=$dop, 
             P̄=I, x̄=0, p=$p, ϵ=0 failed with the following stacktrace. 
             Did you forget to set the keyword argument p or nc? 
             Did you handle the growing data windows with the NaN values at the boundaries?
