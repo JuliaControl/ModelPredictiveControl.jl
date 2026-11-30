@@ -978,7 +978,7 @@ function setconstraint!(
             con.Âmin[i] = âmin[(i-1) % na + 1]
         end
     elseif !isnothing(Âmin)
-        size(X̂min) == (nÂe,) || throw(DimensionMismatch("Âmin size must be $((nÂe,))"))
+        size(Âmin) == (nÂe,) || throw(DimensionMismatch("Âmin size must be $((nÂe,))"))
         con.Âmin .= Âmin
     end
     if isnothing(Âmax) && !isnothing(âmax)
@@ -987,8 +987,8 @@ function setconstraint!(
             con.Âmax[i] = âmax[(i-1) % na + 1]
         end
     elseif !isnothing(Âmax)
-        size(X̂max) == (nÂe,) || throw(DimensionMismatch("Âmax size must be $((nÂe,))"))
-        con.Âmax .= Âmin
+        size(Âmax) == (nÂe,) || throw(DimensionMismatch("Âmax size must be $((nÂe,))"))
+        con.Âmax .= Âmax
     end
     if isnothing(Ŵmin) && !isnothing(ŵmin)
         size(ŵmin) == (nŵ,) || throw(DimensionMismatch("ŵmin size must be $((nŵ,))"))
