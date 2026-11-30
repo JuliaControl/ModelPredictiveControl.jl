@@ -2058,6 +2058,19 @@ end
     info = getinfo(mhe3)
     @test info[:â] ≈ [-1.0] atol=5e-2
 
+    gc_arr!(LHS, _, Âe, _, _, _, _, _, _, _, _, _) = (LHS[] = 3.5 - Âe[1])
+    mhe4 = MovingHorizonEstimator(dae; He=1, nint_ym=0, gc=gc_arr!, nc=1, direct=false)
+    updatestate!(mhe4, [0.0], [0.0], [0.0])
+    info = getinfo(mhe4)
+    @test info[:âarr] ≈ [3.5] atol=5e-2
+
+    gc_a!(LHS, _, Âe, _, _, _, _, _, _, _, _, _) = (LHS[] = 1.9 - Âe[2])
+    direct = false
+    mhe5 = MovingHorizonEstimator(dae; He=1, nint_ym=0, gc=gc_a!, nc=1, direct=false)
+    updatestate!(mhe5, [0.0], [0.0], [0.0])
+    info = getinfo(mhe5)
+    @test info[:â] ≈ [1.9] atol=5e-2
+
 end
 
 @testitem "MHE set model" setup=[SetupMPCtests] begin
