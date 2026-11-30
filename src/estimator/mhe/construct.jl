@@ -802,7 +802,7 @@ function test_custom_function_mhe(NT, model::SimModel, i_ym, He, gc!, nc, nx̂, 
         @warn(
             """
             Calling the gc function with X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, ε arguments
-            fixed at xs_0=$xs_0, as_0=$âs_0, uop=$uop, yop=$yop, dop=$dop, 
+            fixed at x̂s_0=$x̂s_0, âs_0=$âs_0, uop=$uop, yop=$yop, dop=$dop, 
             P̄=I, x̄=0, p=$p, ϵ=0 failed with the following stacktrace. 
             Did you forget to set the keyword argument p or nc? 
             Did you handle the growing data windows with the NaN values at the boundaries?
