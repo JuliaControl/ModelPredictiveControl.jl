@@ -1142,6 +1142,16 @@ end
 
     @test_throws ArgumentError MovingHorizonEstimator(dae, He=3, transcription=SingleShooting())
     @test_throws ArgumentError MovingHorizonEstimator(dae, He=3, transcription=MultipleShooting())
+
+    gc_err(X̂e,     V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ε) = [0.0] # Âe MISSING
+    @test_throws ErrorException MovingHorizonEstimator(dae; He=2, gc=gc_err, nc=1)
+
+    gc_nan(X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ε) = [NaN]
+    @test_logs(
+        (:warn, r"Calling the gc function with X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, ε arguments"),
+        MovingHorizonEstimator(dae; He=2, gc=gc_nan, nc=1)
+    )
+
 end
 
 @testitem "MHE estim. & getinfo (LinModel, SS)" setup=[SetupMPCtests] begin
