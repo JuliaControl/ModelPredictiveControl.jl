@@ -1791,6 +1791,8 @@ end
 
     @test_throws DimensionMismatch setconstraint!(mhe2, x̂min=[-1])
     @test_throws DimensionMismatch setconstraint!(mhe2, x̂max=[+1])
+    @test_throws DimensionMismatch setconstraint!(mhe2, âmin=[-1])
+    @test_throws DimensionMismatch setconstraint!(mhe2, âmax=[+1])
     @test_throws DimensionMismatch setconstraint!(mhe2, ŵmin=[-1])
     @test_throws DimensionMismatch setconstraint!(mhe2, ŵmax=[+1])
     @test_throws DimensionMismatch setconstraint!(mhe2, v̂min=[-1])
