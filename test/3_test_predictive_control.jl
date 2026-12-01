@@ -874,7 +874,8 @@ end
     @test length(nmpc1.Z̃) == nonlinmodel.nu*nmpc1.Hc + nmpc1.estim.nx̂*nmpc1.Hp + nmpc1.nϵ
     @test nmpc1.con.neq == nonlinmodel.nx*nmpc1.Hp
     @test size(nmpc1.R̂y, 1) == nmpc1.Hp*nmpc1.estim.model.ny
-    nmpc2 = NonLinMPC(nonlinmodel, Hp=15, Hc=4, Cwt=Inf)
+    gc! = (LHS,_,_,_,_,_)-> (LHS .= 0.0) # useless gc!, only for coverage
+    nmpc2 = NonLinMPC(nonlinmodel, Hp=15, Hc=4, Cwt=Inf, nc=15, gc=gc!)
     @test size(nmpc2.Ẽ, 2) == nmpc2.Hc*nonlinmodel.nu + nmpc2.estim.nx̂*nmpc2.Hp + nmpc2.nϵ
     optim = JuMP.Model(optimizer_with_attributes(Ipopt.Optimizer, "nlp_scaling_max_gradient"=>1.0))
     nmpc8 = NonLinMPC(nonlinmodel, Hp=15, optim=optim)
@@ -886,7 +887,6 @@ end
     nmpc11 = NonLinMPC(nonlinmodel, Hp=15, nint_u=[1, 1], nint_ym=[0, 0])
     @test nmpc11.estim.nint_u  == [1, 1]
     @test nmpc11.estim.nint_ym == [0, 0]
-    gc! = (LHS,_,_,_,_,_)-> (LHS .= 0.0) # useless, only for coverage
     nmpc16 = NonLinMPC(nonlinmodel, Hp=10, transcription=SingleShooting(), nc=10, gc=gc!)
     @test nmpc16.transcription isa SingleShooting
     @test length(nmpc16.Z̃) == nonlinmodel.nu*nmpc16.Hc + nmpc16.nϵ
