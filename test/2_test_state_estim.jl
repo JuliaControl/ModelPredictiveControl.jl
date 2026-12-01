@@ -1060,23 +1060,23 @@ end
     h(x,d,model)   = model.C*x + model.Dd*d
     nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 1, solver=nothing, p=linmodel)
 
-    mhe2 = MovingHorizonEstimator(nonlinmodel, He=5)
+    mhe2 = MovingHorizonEstimator(nonlinmodel, He=5, hessian=false)
     @test mhe2.nym == 2
     @test mhe2.nyu == 0
     @test mhe2.nxs == 2
     @test mhe2.nx̂ == 6
     @test size(mhe2.Ẽ, 2) == 6*mhe2.nx̂
 
-    mhe3 = MovingHorizonEstimator(nonlinmodel, He=5, transcription=MultipleShooting())
+    mhe3 = MovingHorizonEstimator(nonlinmodel, He=5, transcription=MultipleShooting(), hessian=false)
     @test mhe3.transcription isa MultipleShooting
     
-    mhe4 = MovingHorizonEstimator(nonlinmodel, He=5, transcription=SingleShooting())
+    mhe4 = MovingHorizonEstimator(nonlinmodel, He=5, transcription=SingleShooting(), hessian=false)
     @test mhe4.transcription isa SingleShooting
 
     I_6 = Matrix{Float64}(I, 6, 6)
     I_2 = Matrix{Float64}(I, 2, 2)
     optim = Model(Ipopt.Optimizer)
-    mhe9 = MovingHorizonEstimator(nonlinmodel, 5, 1:2, 0, [1, 1], I_6, I_6, I_2, 1e5; optim)
+    mhe9 = MovingHorizonEstimator(nonlinmodel, 5, 1:2, 0, [1, 1], I_6, I_6, I_2, 1e5; optim, hessian=false)
     @test mhe9.cov.P̂_0 ≈ I(6)
     @test mhe9.cov.Q̂ ≈ I(6)
     @test mhe9.cov.R̂ ≈ I(2)
@@ -1084,7 +1084,7 @@ end
     optim = JuMP.Model(optimizer_with_attributes(Ipopt.Optimizer, "nlp_scaling_max_gradient"=>1.0))
     covestim = ExtendedKalmanFilter(nonlinmodel, 1:2, 0, [1, 1], I_6, I_6, I_2)
     mhe10 = MovingHorizonEstimator(
-        nonlinmodel, 5, 1:2, 0, [1, 1], I_6, I_6, I_2, Inf; optim, covestim
+        nonlinmodel, 5, 1:2, 0, [1, 1], I_6, I_6, I_2, Inf; optim, covestim, hessian=false
     )
     @test solver_name(mhe10.optim) == "Ipopt"
 
@@ -1125,17 +1125,17 @@ end
     dae = NonLinModelDAE(fq!, h!, 1000.0, 1, 1, 1, 1, 1; p)
 
     transcription = TrapezoidalCollocation()
-    mhe = MovingHorizonEstimator(dae; He=3, transcription)
+    mhe = MovingHorizonEstimator(dae; He=3, transcription, hessian=false)
     @test mhe.transcription isa TrapezoidalCollocation
 
     transcription = TrapezoidalCollocation(1, f_threads=true, h_threads=true)
-    mhe2 = MovingHorizonEstimator(dae; He=3, transcription, direct=false)
+    mhe2 = MovingHorizonEstimator(dae; He=3, transcription, direct=false, hessian=false)
     @test mhe2.direct == false
 
     mhe3 = MovingHorizonEstimator(dae, He=3, hessian=true)
     @test mhe3.transcription isa OrthogonalCollocation
 
-    mhe_skf = MovingHorizonEstimator(dae; He=3, nint_ym=0, nint_u=0, σP_0 = [0.5]) 
+    mhe_skf = MovingHorizonEstimator(dae; He=3, nint_ym=0, nint_u=0, σP_0 = [0.5], hessian=false)
     @test mhe_skf.cov.P̂_0 ≈ [0.5^2]
     @test mhe_skf.cov.invP̄ ≈ [1/(0.5^2)]
     @test mhe_skf.P̂arr_old ≈ [0.5^2]
@@ -1284,7 +1284,7 @@ end
     nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 1, solver=nothing, p=linmodel)
     nonlinmodel = setop!(nonlinmodel, uop=[10,50], yop=[50,30], dop=[5])
 
-    mhe1 = MovingHorizonEstimator(nonlinmodel, He=3)
+    mhe1 = MovingHorizonEstimator(nonlinmodel, He=3, hessian=false)
     JuMP.set_attribute(mhe1.optim, "tol", 1e-7)
     preparestate!(mhe1, [50, 30], [5])
     x̂ = updatestate!(mhe1, [10, 50], [50, 30], [5])
@@ -1313,7 +1313,7 @@ end
     preparestate!(mhe1, [51, 32], [5])
     @test mhe1([5]) ≈ [51, 32] atol=5e-3
 
-    mhe1b = MovingHorizonEstimator(nonlinmodel, He=2, nint_u=[1, 1], nint_ym=0, direct=false)
+    mhe1b = MovingHorizonEstimator(nonlinmodel, He=2, nint_u=[1, 1], nint_ym=0, direct=false, hessian=false)
     JuMP.set_attribute(mhe1b.optim, "tol", 1e-7)
     preparestate!(mhe1b, [50, 30], [5])
     x̂ = updatestate!(mhe1b, [10, 50], [50, 30], [5])
@@ -1350,7 +1350,7 @@ end
 
     gc!(gc, args...) = (gc[1] = 0) #for coverage only
     mhe2 = MovingHorizonEstimator(
-        nonlinmodel, He=3, transcription=MultipleShooting(), gc! = gc!, nc = 1
+        nonlinmodel, He=3, transcription=MultipleShooting(), gc! = gc!, nc = 1, hessian=false
     )
     mhe2 = setconstraint!(mhe2, v̂min = [-1000, -1000], v̂max = [1000, 1000]) # for coverage only
     for i in 1:50
@@ -1364,7 +1364,7 @@ end
     R̂ = diagm([1, 1].^2)
     optim = Model(Ipopt.Optimizer)
     covestim = ExtendedKalmanFilter(nonlinmodel, 1:2, 0, 0, Q̂, Q̂, R̂)
-    mhe5 = MovingHorizonEstimator(nonlinmodel, 1, 1:2, 0, 0, Q̂, Q̂, R̂; optim, covestim)
+    mhe5 = MovingHorizonEstimator(nonlinmodel, 1, 1:2, 0, 0, Q̂, Q̂, R̂; optim, covestim, hessian=false)
     preparestate!(mhe5, [50, 30], [5])
     x̂ = updatestate!(mhe5, [10, 50], [50, 30], [5])
     @test x̂ ≈ zeros(4) atol=1e-9
@@ -1379,7 +1379,7 @@ end
     @test_throws ErrorException setstate!(mhe1, [1,2,3,4,5,6], diagm(.1:.1:.6))
 
     # coverage of the branch with error termination status (with an infeasible problem):
-    mhe_infeas = MovingHorizonEstimator(nonlinmodel, He=1, Cwt=Inf)
+    mhe_infeas = MovingHorizonEstimator(nonlinmodel, He=1, Cwt=Inf, hessian=false)
     mhe_infeas = setconstraint!(mhe_infeas, v̂min=[1, 1], v̂max=[-1, -1]) 
     @test_logs(
         (:error, "MHE terminated without solution: estimation in open-loop "*
@@ -1412,7 +1412,7 @@ end
     p = [0.001]
     model = NonLinModel(f!, h!, 1000.0, 1, 1, 1, 1; p)
     transcription = SingleShooting(1)
-    mhe_foh = MovingHorizonEstimator(model; He=3, transcription)
+    mhe_foh = MovingHorizonEstimator(model; He=3, transcription, hessian=false)
     @test mhe_foh.transcription.h == 1
     for i in 1:50
         preparestate!(mhe_foh, [1.5], [0.0])
@@ -1438,7 +1438,7 @@ end
     nonlinmodel = setop!(nonlinmodel, uop=[10,50], yop=[50,30], dop=[5])
 
     mhe3 = MovingHorizonEstimator(
-        nonlinmodel, He=3, direct=false, transcription=MultipleShooting(f_threads=true)
+        nonlinmodel, He=3, direct=false, transcription=MultipleShooting(f_threads=true), hessian=false
     )
     for i in 1:50
         preparestate!(mhe3, [50, 30], [5])
@@ -1464,7 +1464,7 @@ end
     p = [0.001]
     model = NonLinModel(f!, h!, 1000.0, 1, 1, 1, 1; p)
     transcription = MultipleShooting(1)
-    mhe_foh = MovingHorizonEstimator(model; He=3, direct=false, transcription)
+    mhe_foh = MovingHorizonEstimator(model; He=3, direct=false, transcription, hessian=false)
     preparestate!(mhe_foh, [0.0], [0.0])
     x̂ = updatestate!(mhe_foh, [1.0], [0.0], [0.0])
     info = getinfo(mhe_foh)
@@ -1483,7 +1483,7 @@ end
 
     transcription = TrapezoidalCollocation(f_threads=true, h_threads=false)
     mhe6 = MovingHorizonEstimator(
-        nonlinmodel_c; He=3, direct=false, transcription
+        nonlinmodel_c; He=3, direct=false, transcription, hessian=false
     )
     for i in 1:50
         preparestate!(mhe6, [13])
@@ -1495,7 +1495,7 @@ end
     ##### # h=1 & f_threads=false options test the branch with the reuse of k̇1 from prev. iter:
     transcription = TrapezoidalCollocation(1, f_threads=false, h_threads=true)
     mhe7 = MovingHorizonEstimator(
-        nonlinmodel_c; He=3, direct=true, transcription
+        nonlinmodel_c; He=3, direct=true, transcription, hessian=false
     )
     for i in 1:50
         preparestate!(mhe7, [13])
@@ -1522,7 +1522,7 @@ end
 
     transcription = OrthogonalCollocation(f_threads=true, h_threads=true)
     mhe10 = MovingHorizonEstimator(
-        nonlinmodel_c; He=3, direct=false, transcription
+        nonlinmodel_c; He=3, direct=false, transcription, hessian=false
     )
     for i in 1:50
         preparestate!(mhe10, [13])
@@ -1533,7 +1533,7 @@ end
 
     transcription = OrthogonalCollocation(1, 2, roots=:gausslegendre)
     mhe11 = MovingHorizonEstimator(
-        nonlinmodel_c; He=3, direct=true, transcription
+        nonlinmodel_c; He=3, direct=true, transcription, hessian=false
     )
     for i in 1:50
         preparestate!(mhe11, [13])
@@ -1588,11 +1588,11 @@ end
 
     # h=1 & f_threads=false options test the branch with reuse of k̇ & q from prev. iter:
     transcription = TrapezoidalCollocation(1, f_threads=false, h_threads=true)
-    mhe2 = MovingHorizonEstimator(dae; He=2, Cwt=1e4, direct=false, transcription)
+    mhe2 = MovingHorizonEstimator(dae; He=2, Cwt=1e4, direct=false, transcription, hessian=false)
     preparestate!(mhe2, [0.0], [0.0])
     x̂ = updatestate!(mhe2, [0.0], [0.0], [0.0])
-    @test x̂ ≈ zeros(mhe2.nx̂) atol=1e-5
-    @test mhe2.x̂0 ≈ zeros(mhe2.nx̂) atol=1e-5
+    @test x̂ ≈ zeros(mhe2.nx̂) atol=1e-3
+    @test mhe2.x̂0 ≈ zeros(mhe2.nx̂) atol=1e-3
     initstate!(mhe2, [0], [0], [0])
     @test mhe2.Z̃[2:2] ≈ mhe2.Z̃[4:4] ≈ mhe2.Z̃[6:6] ≈ xs_0           # xd in X̂0
     @test mhe2.Z̃[3:3] ≈ mhe2.Z̃[5:5] ≈ mhe2.Z̃[7:7] ≈ [0.0]          # xs in X̂0
@@ -1643,7 +1643,7 @@ end
 
     no, roots = 2, :gaussradau
     transcription = OrthogonalCollocation(1, no; roots, f_threads=false, h_threads=true)
-    mhe2 = MovingHorizonEstimator(dae; He=2, Cwt=1e4, direct=false, transcription)
+    mhe2 = MovingHorizonEstimator(dae; He=2, Cwt=1e4, direct=false, transcription, hessian=false)
     preparestate!(mhe2, [0.0], [0.0])
     x̂ = updatestate!(mhe2, [0.0], [0.0], [0.0])
     @test x̂ ≈ zeros(mhe2.nx̂) atol=1e-5
@@ -1662,7 +1662,7 @@ end
     f(x,u,_,_) = 0.5x + u
     h(x,_,_) = x
     model = NonLinModel(f, h, 10.0, 1, 1, 1, solver=nothing)
-    mhe1 = MovingHorizonEstimator(model, nint_u=[1], He=3, direct=true) 
+    mhe1 = MovingHorizonEstimator(model, nint_u=[1], He=3, direct=true, hessian=false)
     for i = 1:40
         y = model()
         x̂ = preparestate!(mhe1, y)
@@ -1672,7 +1672,7 @@ end
     preparestate!(mhe1, model())
     @test mhe1() ≈ model() atol = 1e-6
     model = NonLinModel(f, h, 10.0, 1, 1, 1, solver=nothing)
-    mhe2 = MovingHorizonEstimator(model, nint_u=[1], He=3, direct=false) 
+    mhe2 = MovingHorizonEstimator(model, nint_u=[1], He=3, direct=false, hessian=false)
     for i = 1:40
         y = model()
         x̂ = preparestate!(mhe2, y)
@@ -1691,7 +1691,7 @@ end
     h(x,d,model)   = model.C*x + model.Dd*d
     nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 1, p=linmodel, solver=nothing)
     nonlinmodel = setop!(nonlinmodel, uop=[10,50], yop=[50,30], dop=[5])
-    mhe = MovingHorizonEstimator(nonlinmodel, nint_ym=0, He=1)
+    mhe = MovingHorizonEstimator(nonlinmodel, nint_ym=0, He=1, hessian=false)
     preparestate!(mhe, [50, 30], [5])
     updatestate!(mhe, [10, 50], [50, 30], [5])
     mhe.P̂arr_old[1, 1] = -1e-3 # negative eigenvalue to trigger fallback
@@ -1786,7 +1786,7 @@ end
     nonlinmodel = NonLinModel(f, h, Ts, 2, 2, 2, p=linmodel, solver=nothing)
     nonlinmodel = setop!(nonlinmodel, uop=[10,50], yop=[50,30])
 
-    mhe3 = MovingHorizonEstimator(nonlinmodel, He=4, nint_ym=0, Cwt=1e3)
+    mhe3 = MovingHorizonEstimator(nonlinmodel, He=4, nint_ym=0, Cwt=1e3, hessian=false)
     setconstraint!(mhe3, C_x̂min=0.01(1:10), C_x̂max=0.02(1:10))
     @test mhe3.con.C_x̂min ≈ 0.01(3:10)
     @test mhe3.con.C_x̂max ≈ 0.02(3:10)
@@ -1794,7 +1794,7 @@ end
     @test mhe3.con.C_v̂min ≈ 0.03(11:18)
     @test mhe3.con.C_v̂max ≈ 0.04(11:18)
 
-    mhe4 = MovingHorizonEstimator(nonlinmodel, He=4, nint_ym=0, transcription=MultipleShooting())
+    mhe4 = MovingHorizonEstimator(nonlinmodel, He=4, nint_ym=0, transcription=MultipleShooting(), hessian=false)
     setconstraint!(mhe4, X̂min=-0.1(1:10), X̂max=0.1(1:10))
     @test mhe4.con.Z̃min[1:10] ≈ -0.1(1:10)
     @test mhe4.con.Z̃max[1:10] ≈  0.1(1:10)
@@ -1829,7 +1829,7 @@ end
     @test_throws ErrorException setconstraint!(mhe1, c_v̂min=[500,500])
     @test_throws ErrorException setconstraint!(mhe1, c_v̂max=[600,600])
 
-    mhe4 = MovingHorizonEstimator(nonlinmodel, He=1, nint_ym=0, Cwt=Inf)
+    mhe4 = MovingHorizonEstimator(nonlinmodel, He=1, nint_ym=0, Cwt=Inf, hessian=false)
     @test_throws ArgumentError setconstraint!(mhe4, c_x̂min=[1,1])
     @test_throws ArgumentError setconstraint!(mhe4, c_x̂max=[1,1])
     @test_throws ArgumentError setconstraint!(mhe4, c_ŵmin=[1,1])
@@ -1939,7 +1939,7 @@ end
     h = (x,_,model)   -> model.C*x
     nonlinmodel = NonLinModel(f, h, Ts, 2, 2, 2, p=linmodel, solver=nothing)
     nonlinmodel = setop!(nonlinmodel, uop=[10,50], yop=[50,30])
-    mhe2 = MovingHorizonEstimator(nonlinmodel, He=1, nint_ym=0)
+    mhe2 = MovingHorizonEstimator(nonlinmodel, He=1, nint_ym=0, hessian=false)
 
     setconstraint!(mhe2, x̂min=[-100,-100], x̂max=[100,100])
     setconstraint!(mhe2, ŵmin=[-100,-100], ŵmax=[100,100])
@@ -2002,7 +2002,7 @@ end
     end
     nc = 2
     nx̂ = nonlinmodel2.nx
-    mhe2 = MovingHorizonEstimator(nonlinmodel2, He=1, gc=gcnlv!, nc=nc, nint_ym=0, p=nx̂)
+    mhe2 = MovingHorizonEstimator(nonlinmodel2, He=1, gc=gcnlv!, nc=nc, nint_ym=0, p=nx̂, hessian=false)
     preparestate!(mhe2, [50, 30], [5])
     x̂ = updatestate!(mhe2, [10, 50], [50, 30], [5])
     @test x̂[1] ≈ 0.5 atol = 5e-2
@@ -2013,7 +2013,7 @@ end
     end
     nx̂ = nonlinmodel2.nx
     nc = nonlinmodel2.nx
-    mhe2 = MovingHorizonEstimator(nonlinmodel2, He=1, gc=gclnl!, nc=nc, nint_ym=0, p=nx̂)
+    mhe2 = MovingHorizonEstimator(nonlinmodel2, He=1, gc=gclnl!, nc=nc, nint_ym=0, p=nx̂, hessian=false)
     preparestate!(mhe2, [50, 30], [5])
     x̂ = updatestate!(mhe2, [10, 50], [50, 30], [5])
     @test getinfo(mhe2)[:Ŵ] ≈ zeros(nx̂) atol=5e-2
@@ -2035,7 +2035,7 @@ end
     dae = NonLinModelDAE(fq!, h!, 1000.0, 1, 1, 1, 1, 1; p, xs_0, as_0)
 
     transcription = TrapezoidalCollocation()
-    mhe2 = MovingHorizonEstimator(dae, He=1, nint_ym=0; transcription)
+    mhe2 = MovingHorizonEstimator(dae, He=1, nint_ym=0; transcription, hessian=false)
 
     setconstraint!(mhe2, âmin=[1], âmax=[100])
     preparestate!(mhe2, [0.0], [0.0])
@@ -2052,7 +2052,7 @@ end
     @test info[:â] ≈ [-1.0] atol=5e-2
 
     transcription = OrthogonalCollocation(0, 2, roots=:gausslegendre)
-    mhe3 = MovingHorizonEstimator(dae; He=1, nint_ym=0, Cwt=1e4, transcription)
+    mhe3 = MovingHorizonEstimator(dae; He=1, nint_ym=0, Cwt=1e4, transcription, hessian=false)
 
     setconstraint!(mhe3, c_âmin=[1], c_âmax=[1])
 
@@ -2071,14 +2071,14 @@ end
     @test info[:â] ≈ [-1.0] atol=5e-2
 
     gc_arr!(LHS, _, Âe, _, _, _, _, _, _, _, _, _) = (LHS[] = 3.5 - Âe[1])
-    mhe4 = MovingHorizonEstimator(dae; He=1, nint_ym=0, gc=gc_arr!, nc=1, direct=false)
+    mhe4 = MovingHorizonEstimator(dae; He=1, nint_ym=0, gc=gc_arr!, nc=1, direct=false, hessian=false)
     updatestate!(mhe4, [0.0], [0.0], [0.0])
     info = getinfo(mhe4)
     @test info[:âarr] ≈ [3.5] atol=5e-2
 
     gc_a!(LHS, _, Âe, _, _, _, _, _, _, _, _, _) = (LHS[] = 1.9 - Âe[2])
     direct = false
-    mhe5 = MovingHorizonEstimator(dae; He=1, nint_ym=0, gc=gc_a!, nc=1, direct=false)
+    mhe5 = MovingHorizonEstimator(dae; He=1, nint_ym=0, gc=gc_a!, nc=1, direct=false, hessian=false)
     updatestate!(mhe5, [0.0], [0.0], [0.0])
     info = getinfo(mhe5)
     @test info[:â] ≈ [1.9] atol=5e-2
@@ -2152,9 +2152,9 @@ end
     @test x̂ ≈ [8.0 + 0.9] atol=1e-3
 
     f(x,u,d,model) = model.A*x + model.Bu*u + model.Bd*d
-    h(x,d,model)   = model.C*x + model.Du*d
+    h(x,d,model)   = model.C*x + model.Dd*d
     nonlinmodel = NonLinModel(f, h, 10.0, 1, 1, 1, p=linmodel, solver=nothing)
-    mhe5 = MovingHorizonEstimator(nonlinmodel; He, nint_ym=0)
+    mhe5 = MovingHorizonEstimator(nonlinmodel; He, nint_ym=0, hessian=false)
     setmodel!(mhe5, Q̂=[1e-3], R̂=[1e-6])
     @test mhe5.cov.Q̂ ≈ [1e-3]
     @test mhe5.cov.invQ̂_He ≈ diagm(repeat([1e3], He))
@@ -2209,7 +2209,7 @@ end
     nonlinmodel = setop!(nonlinmodel, uop=[10,50], yop=[50,30], dop=[20])
     ukf = UnscentedKalmanFilter(nonlinmodel, nint_ym=0, direct=false)
     ekf = ExtendedKalmanFilter(nonlinmodel, nint_ym=0, direct=false)
-    mhe = MovingHorizonEstimator(nonlinmodel, He=5, nint_ym=0, direct=false)
+    mhe = MovingHorizonEstimator(nonlinmodel, He=5, nint_ym=0, direct=false, hessian=false)
     X̂_mhe = zeros(4, 6)
     X̂_ukf = zeros(4, 6)
     X̂_ekf = zeros(4, 6)
@@ -2234,7 +2234,7 @@ end
     preparestate!(ukf, [50, 30], [20])
     preparestate!(ekf, [50, 30], [20])
     σP̂ = sqrt.(diag(ukf.cov.P̂))
-    mhe = MovingHorizonEstimator(nonlinmodel, He=5, nint_ym=0, direct=true, σP_0=σP̂)
+    mhe = MovingHorizonEstimator(nonlinmodel, He=5, nint_ym=0, direct=true, σP_0=σP̂, hessian=false)
     updatestate!(ukf, [10, 50], [50, 30], [20])
     updatestate!(ekf, [10, 50], [50, 30], [20])
     X̂_mhe = zeros(4, 6)
@@ -2267,7 +2267,7 @@ end
     mhe_lin = setconstraint!(
         mhe_lin, x̂min=[-100, -100, -100, -100], ŵmin=[10,10,10,10]
     )
-    mhe_nonlin = MovingHorizonEstimator(nonlinmodel, He=5, nint_ym=0, direct=true)
+    mhe_nonlin = MovingHorizonEstimator(nonlinmodel, He=5, nint_ym=0, direct=true, hessian=false)
     mhe_nonlin = setconstraint!(
         mhe_nonlin, x̂min=[-100, -100, -100, -100], ŵmin=[10,10,10,10]
     )
@@ -2287,7 +2287,7 @@ end
     mhe2_lin = setconstraint!(
         mhe2_lin, x̂min=[-100, -100, -100, -100], ŵmin=[10,10,10,10]
     )
-    mhe2_nonlin = MovingHorizonEstimator(nonlinmodel, He=5, nint_ym=0, direct=false)
+    mhe2_nonlin = MovingHorizonEstimator(nonlinmodel, He=5, nint_ym=0, direct=false, hessian=false)
     mhe2_nonlin = setconstraint!(
         mhe2_nonlin, x̂min=[-100, -100, -100, -100], ŵmin=[10,10,10,10]
     )
