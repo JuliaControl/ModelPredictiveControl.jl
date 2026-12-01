@@ -232,7 +232,7 @@ This controller allocates memory at each time step for the optimization.
 - `nc=0` : number of custom nonlinear inequality constraints.
 - `p=model.p` : ``J_E`` and ``\mathbf{g_c}`` functions parameter ``\mathbf{p}`` (any type).
 - `transcription=default_transcription(model)` : a [`TranscriptionMethod`](@ref) object,
-   default to [`SingleShooting`](@ref) or `model.transcription` for [`NonLinModelDAE`](@ref).
+   default to [`MultipleShooting`](@ref) or `model.transcription` for [`NonLinModelDAE`](@ref).
 - `optim=JuMP.Model(Ipopt.Optimizer)` : nonlinear optimizer used in the predictive
    controller, provided as a [`JuMP.Model`](@extref) object (default to [`Ipopt`](https://github.com/jump-dev/Ipopt.jl) optimizer).
 - `gradient=AutoForwardDiff()` : an `AbstractADType` backend for the gradient of the objective
@@ -249,12 +249,12 @@ This controller allocates memory at each time step for the optimization.
 ```jldoctest
 julia> model = NonLinModel((x,u,_,_)->0.5x+u, (x,_,_)->x, 5, 1, 1, 1, solver=nothing);
 
-julia> mpc = NonLinMPC(model, Hp=20, Hc=10, transcription=MultipleShooting())
+julia> mpc = NonLinMPC(model, Hp=20, Hc=10, transcription=SingleShooting())
 NonLinMPC controller with a sample time Ts = 5.0 s:
 ├ estimator: UnscentedKalmanFilter
 ├ model: NonLinModel
 ├ optimizer: Ipopt 
-├ transcription: MultipleShooting
+├ transcription: SingleShooting
 ├ gradient: AutoForwardDiff
 ├ jacobian: AutoSparse (AutoForwardDiff, TracerSparsityDetector, GreedyColoringAlgorithm)
 ├ hessian: nothing

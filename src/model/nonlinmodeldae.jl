@@ -410,8 +410,8 @@ function validate_strictly_proper(NT, fq!, h!, nu, nx, na, ny, nd, p)
     return iszero_Ha
 end
 
-"Default to `SingleShooting()`, or `model.transcription` if `model` is a `NonLinModelDAE`."
-default_transcription(::SimModel) = SingleShooting()
+"Default to `MultipleShooting()`, or `model.transcription` if `model` is a `NonLinModelDAE`."
+default_transcription(::SimModel) = MultipleShooting()
 default_transcription(model::NonLinModelDAE) = model.transcription
 
 "Get the number of algebraic variable `na` in `model`."
