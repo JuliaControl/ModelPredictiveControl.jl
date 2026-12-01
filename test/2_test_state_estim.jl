@@ -1013,7 +1013,7 @@ end
     mhe15 = MovingHorizonEstimator(linmodel; He=1, σP_0, covestim)
     @test mhe15.cov.invP̄ ≈ inv(covestim.cov.P̂)
 
-    function gcl(X̂e, _ , _ , _ , _ , _ , _ , _ , nc, ε)
+    function gcl(X̂e, _ , _ , _ , _ , _ , _ , _ , _ , nc, ε)
         gc = X̂e .- 100 .- ε   
         return [gc; zeros(nc .- length(X̂e))]
     end
@@ -1142,6 +1142,16 @@ end
 
     @test_throws ArgumentError MovingHorizonEstimator(dae, He=3, transcription=SingleShooting())
     @test_throws ArgumentError MovingHorizonEstimator(dae, He=3, transcription=MultipleShooting())
+
+    gc_err(X̂e,     V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ε) = [0.0] # Âe MISSING
+    @test_throws ErrorException MovingHorizonEstimator(dae; He=2, gc=gc_err, nc=1)
+
+    gc_nan(X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ε) = [NaN]
+    @test_logs(
+        (:warn, r"Calling the gc function with X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, ε arguments"),
+        MovingHorizonEstimator(dae; He=2, gc=gc_nan, nc=1)
+    )
+
 end
 
 @testitem "MHE estim. & getinfo (LinModel, SS)" setup=[SetupMPCtests] begin
@@ -1791,6 +1801,8 @@ end
 
     @test_throws DimensionMismatch setconstraint!(mhe2, x̂min=[-1])
     @test_throws DimensionMismatch setconstraint!(mhe2, x̂max=[+1])
+    @test_throws DimensionMismatch setconstraint!(mhe2, âmin=[-1])
+    @test_throws DimensionMismatch setconstraint!(mhe2, âmax=[+1])
     @test_throws DimensionMismatch setconstraint!(mhe2, ŵmin=[-1])
     @test_throws DimensionMismatch setconstraint!(mhe2, ŵmax=[+1])
     @test_throws DimensionMismatch setconstraint!(mhe2, v̂min=[-1])
@@ -1892,7 +1904,7 @@ end
 
     linmodel2 = LinModel(sys, Ts, i_u=[1,2], i_d=[3])
     linmodel2 = setop!(linmodel2, uop=[10,50], yop=[50,30], dop=[5])
-    function gclv!(LHS, X̂e, _, _, _, _, _, _, _, nx̂, _ )
+    function gclv!(LHS, X̂e, _, _, _, _, _, _, _, _, nx̂, _ )
         nc_Nk = length(X̂e) ÷ nx̂
         LHS .= 0 # for when Nk < He, fill unused values with 0s
         for i in 1:nc_Nk
@@ -1907,7 +1919,7 @@ end
     x̂ = updatestate!(mhe, [10, 50], [50, 30], [5])
     @test x̂[1] ≈ 0.5 atol = 5e-2
 
-    function gcln!(LHS, _, _, Ŵe, _, _, _, _,_, nx̂, _)
+    function gcln!(LHS, _, _, _, Ŵe, _, _, _, _,_, nx̂, _)
             LHS .= Ŵe[1:nx̂]
         return nothing
     end
@@ -1980,7 +1992,7 @@ end
     h = (x,d,model)   -> model.C*x + model.Dd*d
     nonlinmodel2 = NonLinModel(f, h, Ts, 2, 4, 2, 1, solver=nothing, p=linmodel2)
     nonlinmodel2 = setop!(nonlinmodel2, uop=[10,50], yop=[50,30], dop=[5])
-    function gcnlv!(LHS, X̂e, _, _, _, _, _, _, _, nx̂, _)
+    function gcnlv!(LHS, X̂e, _, _, _, _, _, _, _, _, nx̂, _)
         nc_Nk = length(X̂e) ÷ nx̂
         LHS .= 0 # for when Nk < He, fill unused values with 0s
         for i in 1:nc_Nk
@@ -1995,7 +2007,7 @@ end
     x̂ = updatestate!(mhe2, [10, 50], [50, 30], [5])
     @test x̂[1] ≈ 0.5 atol = 5e-2
 
-    function gclnl!(LHS, _, _, Ŵe, _, _, _, _,_, nx̂, _)
+    function gclnl!(LHS, _, _, _, Ŵe, _, _, _, _,_, nx̂, _)
             LHS .= Ŵe[1:nx̂]
         return nothing
     end
@@ -2057,6 +2069,19 @@ end
 
     info = getinfo(mhe3)
     @test info[:â] ≈ [-1.0] atol=5e-2
+
+    gc_arr!(LHS, _, Âe, _, _, _, _, _, _, _, _, _) = (LHS[] = 3.5 - Âe[1])
+    mhe4 = MovingHorizonEstimator(dae; He=1, nint_ym=0, gc=gc_arr!, nc=1, direct=false)
+    updatestate!(mhe4, [0.0], [0.0], [0.0])
+    info = getinfo(mhe4)
+    @test info[:âarr] ≈ [3.5] atol=5e-2
+
+    gc_a!(LHS, _, Âe, _, _, _, _, _, _, _, _, _) = (LHS[] = 1.9 - Âe[2])
+    direct = false
+    mhe5 = MovingHorizonEstimator(dae; He=1, nint_ym=0, gc=gc_a!, nc=1, direct=false)
+    updatestate!(mhe5, [0.0], [0.0], [0.0])
+    info = getinfo(mhe5)
+    @test info[:â] ≈ [1.9] atol=5e-2
 
 end
 

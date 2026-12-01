@@ -229,7 +229,7 @@ struct MovingHorizonEstimator{
         P̂arr_old = copy(cov.P̂_0)
         Nk = [0]
         prepared = [false]
-        test_custom_function_mhe(NT, model, i_ym, He, gc!, nc, x̂op, p, direct)
+        test_custom_function_mhe(NT, model, i_ym, He, gc!, nc, nx̂, p, direct)
         # force computation of derivatives for the first NLP iteration:
         force∇J, force∇g, force∇geq = [true], [true], [true]
         buffer = StateEstimatorBuffer{NT}(
@@ -282,7 +282,7 @@ however, since it minimizes the following objective function at each discrete ti
 ```
 subject to [`setconstraint!`](@ref) bounds and the custom nonlinear inequality constraints:
 ```math
-\mathbf{g_c}(\mathbf{X̂_e, V̂_e, Ŵ_e, U_e, Y_e^m, D_e, P̄, x̄, p}, ε) ≤ \mathbf{0}
+\mathbf{g_c}(\mathbf{X̂_e, Â_e, V̂_e, Ŵ_e, U_e, Y_e^m, D_e, P̄, x̄, p}, ε) ≤ \mathbf{0}
 ```
 and in which the arrival costs are evaluated from the states estimated at time ``k-N_k``:
 ```math
@@ -309,13 +309,13 @@ The chosen [`TranscriptionMethod`](@ref) determines the content of the decision 
 and ``\mathbf{Ŵ}``). The vectors ``\mathbf{Ŵ}`` and ``\mathbf{V̂}`` respectively encompass 
 the estimated process noises ``\mathbf{ŵ}(k-j+p)`` and sensor noises ``\mathbf{v̂}(k-j+1)``
 from ``j=N_k`` to ``1``. The arguments of ``\mathbf{g_c}`` include the extended vectors of
-the estimated states ``\mathbf{X̂_e}``, estimated sensor noises ``\mathbf{V̂_e}``,  estimated
-process noises ``\mathbf{Ŵ_e}``, manipulated inputs ``\mathbf{U_e}``, measured outputs 
-``\mathbf{Y_e^m}`` and measured disturbances ``\mathbf{D_e}``. The Extended Help details all
-these vectors, the slack variable ``ε`` and the estimation of the covariance at arrival 
-``\mathbf{P̂}_{k-N_k}(k-N_k+p)``. If the keyword argument `direct=true` (default value), the
-constant ``p=0`` in the equations above, and the MHE is in the current form. Else ``p=1``,
-leading to the prediction form.
+the estimated states ``\mathbf{X̂_e}``, estimated algebraic variables ``\mathbf{Â_e}``, 
+estimated sensor noises ``\mathbf{V̂_e}``,  estimated process noises ``\mathbf{Ŵ_e}``,
+manipulated inputs ``\mathbf{U_e}``, measured outputs ``\mathbf{Y_e^m}`` and measured
+disturbances ``\mathbf{D_e}``. The Extended Help details all these vectors, the slack
+variable ``ε`` and the estimation of the covariance at arrival ``\mathbf{P̂}_{k-N_k}(k-N_k+p)``.
+If the keyword argument `direct=true` (default value), the constant ``p=0`` in the equations
+above, and the MHE is in the current form. Else ``p=1``, leading to the prediction form.
 
 See [`UnscentedKalmanFilter`](@ref) for details on the augmented process model and 
 ``\mathbf{R̂}, \mathbf{Q̂}`` covariances. This estimator allocates a fair amount of memory 
@@ -352,9 +352,9 @@ at each time step for the optimization.
 - `σPint_ym_0=fill(1,sum(nint_ym))` or *`sigmaPint_ym_0`* : same than `σP_0` but for the unmeasured
    disturbances at measured outputs ``\mathbf{P_{int_{ym}}}(0)`` (composed of integrators).
 - `Cwt=Inf` : slack variable weight ``C``, default to `Inf` meaning hard constraints only.
-- `gc=(_,_,_,_,_,_,_,_,_,_,_)->nothing` or `gc!` : custom nonlinear inequality constraint function 
-   ``\mathbf{g_c}(\mathbf{X̂_e, V̂_e, Ŵ_e, U_e, Y_e^m, D_e, P̄, x̄, p}, ε)``, mutating or not 
-   (details in Extended Help).
+- `gc=(_,_,_,_,_,_,_,_,_,_,_,_)->nothing` or `gc!` : custom nonlinear inequality constraint function 
+   ``\mathbf{g_c}(\mathbf{X̂_e, Â_e, V̂_e, Ŵ_e, U_e, Y_e^m, D_e, P̄, x̄, p}, ε)``, mutating or
+   not (details in Extended Help).
 - `nc=0` : number of custom nonlinear inequality constraints.
 - `p=model.p` : ``\mathbf{g_c}`` functions parameter ``\mathbf{p}`` (any type).
 - `transcription=default_transcription(model)` : a [`TranscriptionMethod`](@ref) object,
@@ -463,6 +463,7 @@ MovingHorizonEstimator estimator with a sample time Ts = 5.0 s:
     | ARGUMENT           | SIZE            | FIRST SAMPLE    | LAST SAMPLE     | MISSING SAMPLES    |
     | :---------------   | :-------------- | :-------------- | :-------------- | :----------------- |
     | ``\mathbf{X̂_e}``   | `((Nk+1)*nx̂,)`  | ``k - N_k + p`` | ``k + p``       | —                  |
+    | ``\mathbf{Â_e}``   | `((Nk+1)*na,)`  | ``k - N_k + p`` | ``k + p``       | —                  |
     | ``\mathbf{V̂_e}``   | `((Nk+1)*nym,)` | ``k - N_k + p`` | ``k + p``       | ``k - N_k, k + 1`` |
     | ``\mathbf{Ŵ_e}``   | `((Nk+1)*nx̂,)`  | ``k - N_k + p`` | ``k + p``       | ``k + p``          |
     | ``\mathbf{U_e}``   | `((Nk+1)*nu,)`  | ``k - N_k + p`` | ``k + p``       | ``k + p``          |
@@ -474,13 +475,13 @@ MovingHorizonEstimator estimator with a sample time Ts = 5.0 s:
     | ``ε``              | `()`            | —               | —               | —                  |
 
     If `LHS` represents the result of the left-hand side in the inequality 
-    ``\mathbf{g_c}(\mathbf{X̂_e, V̂_e, Ŵ_e, U_e, Y_e^m, D_e, P̄, x̄, p}, ε) ≤ \mathbf{0}``,
+    ``\mathbf{g_c}(\mathbf{X̂_e, Â_e, V̂_e, Ŵ_e, U_e, Y_e^m, D_e, P̄, x̄, p}, ε) ≤ \mathbf{0}``,
     the function `gc` can be implemented in two possible ways:
     
-    1. **Non-mutating function** (out-of-place): define it as `gc(X̂e, V̂e, Ŵe, Ue, Yem, De, 
+    1. **Non-mutating function** (out-of-place): define it as `gc(X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, 
        P̄, x̄, p, ε) -> LHS`. This syntax is simple and intuitive but it allocates more memory.
-    2. **Mutating function** (in-place): define it as `gc!(LHS, X̂e, V̂e, Ŵe, Ue, Yem, De, P̄,
-       x̄, p, ε) -> nothing`. This syntax reduces the allocations and potentially the
+    2. **Mutating function** (in-place): define it as `gc!(LHS, X̂e, Âe, V̂e, Ŵe, Ue, Yem, De,
+       P̄, x̄, p, ε) -> nothing`. This syntax reduces the allocations and potentially the
        computational burden as well.
 
     The keyword argument `nc` is the number of elements in `LHS`, and `gc!`, an alias for
@@ -490,7 +491,7 @@ MovingHorizonEstimator estimator with a sample time Ts = 5.0 s:
     on the state estimate at the beginning of the window ``k-N_k+p``, that is, in the past.
     It is not the same as the current estimate covariance ``\mathbf{P̂}_k(k)``, a value not
     computed by the MHE (contrarily to e.g. the [`KalmanFilter`](@ref)). Three keyword
-    arguments specify its initial value with ``\mathbf{P̂_i} =  \mathrm{diag}\{ \mathbf{P}(0),
+    arguments specify its initial value with ``\mathbf{P̂_i} = \mathrm{diag}\{ \mathbf{P}(0),
     \mathbf{P_{int_{u}}}(0), \mathbf{P_{int_{ym}}}(0) \}``. The initial state estimate
     ``\mathbf{x̂_i}`` can be manually specified with [`setstate!`](@ref), or automatically 
     with [`initstate!`](@ref) for [`LinModel`](@ref). Note the MHE with ``p=0`` is slightly
@@ -566,7 +567,7 @@ function MovingHorizonEstimator(
     sigmaPint_ym_0 = fill(1, max(sum(nint_ym), 0)),
     sigmaQint_ym   = fill(1, max(sum(nint_ym), 0)),
     Cwt::Real = Inf,
-    gc!::Function = (_,_,_,_,_,_,_,_,_,_,_) -> nothing,
+    gc!::Function = (_,_,_,_,_,_,_,_,_,_,_,_) -> nothing,
     gc ::Function = gc!,
     nc ::Int = 0,
     p = model.p,
@@ -600,7 +601,7 @@ end
 @doc raw"""
     MovingHorizonEstimator(
         model, He, i_ym, nint_u, nint_ym, P̂_0, Q̂, R̂, Cwt=Inf;
-        gc!=(_,_,_,_,_,_,_,_,_,_,_) -> nothing,
+        gc!=(_,_,_,_,_,_,_,_,_,_,_,_) -> nothing,
         gc=gc!,
         nc=0,
         transcription=default_transcription(model),
@@ -620,7 +621,7 @@ argument. If `isnothing(P̂_0)`, its value will be fetch in `covestim.cov.P̂`.
 """
 function MovingHorizonEstimator(
     model::SM, He, i_ym, nint_u, nint_ym, P̂_0, Q̂, R̂, Cwt=Inf;
-    gc!::Function = (_,_,_,_,_,_,_,_,_,_,_) -> nothing,
+    gc!::Function = (_,_,_,_,_,_,_,_,_,_,_,_) -> nothing,
     gc ::Function = gc!,
     nc = 0,
     p = model.p,
@@ -707,8 +708,8 @@ function validate_gc_mhe(NT, gc)
     ismutating = hasmethod(
         gc, 
         Tuple{
-        #   LHS,      , X̂e        , V̂e         , Ŵe
-            Vector{NT}, Vector{NT}, Vector{NT}, Vector{NT}, 
+        #   LHS,      , X̂e        , Âe        , V̂e        , Ŵe
+            Vector{NT}, Vector{NT}, Vector{NT}, Vector{NT}, Vector{NT}, 
         #   Ue        , Yem       , De         , P̄                 , x̄         , p  , ε    
             Vector{NT}, Vector{NT}, Vector{NT}, AbstractMatrix{NT}, Vector{NT}, Any, NT
         }
@@ -716,8 +717,8 @@ function validate_gc_mhe(NT, gc)
     isnonmutating = hasmethod(
         gc, 
         Tuple{
-        #   X̂e        , V̂e        , Ŵe
-            Vector{NT}, Vector{NT}, Vector{NT}, 
+        #   X̂e        , Âe        , V̂e        , Ŵe
+            Vector{NT}, Vector{NT}, Vector{NT}, Vector{NT}, 
         #   Ue        , Yem       , De        , P̄                 , x̄         , p  , ε
             Vector{NT}, Vector{NT}, Vector{NT}, AbstractMatrix{NT}, Vector{NT}, Any, NT
         }
@@ -725,11 +726,11 @@ function validate_gc_mhe(NT, gc)
     if !(ismutating || isnonmutating)
         error(
             "the custom constraint function has no method with type signature "*
-            "gc(X̂e::Vector{$(NT)}, V̂e::Vector{$(NT)}, Ŵe::Vector{$(NT)}, "*
+            "gc(X̂e::Vector{$(NT)}, Âe::Vector{$(NT)}, V̂e::Vector{$(NT)}, Ŵe::Vector{$(NT)}, "*
             "Ue::Vector{$(NT)}, Yem::Vector{$(NT)}, De::Vector{$(NT)}, "*
             "P̄::Vector{$(NT)}, x̄::Vector{$(NT)}, p::Any, ϵ::$(NT)) "*
             "or mutating form gc!(LHS::Vector{$(NT)}, "*
-            "X̂e::Vector{$(NT)}, V̂e::Vector{$(NT)}, Ŵe::Vector{$(NT)}, "*
+            "X̂e::Vector{$(NT)}, Âe::Vector{$(NT)}, V̂e::Vector{$(NT)}, Ŵe::Vector{$(NT)}, "*
             "Ue::Vector{$(NT)}, Yem::Vector{$(NT)}, De::Vector{$(NT)}, "*
             "P̄::Vector{$(NT)}, x̄::Vector{$(NT)}, p::Any, ϵ::$(NT))"
         )
@@ -743,8 +744,8 @@ function get_mutating_gc_mhe(NT, gc)
     gc! = if ismutating_gc
         gc
     else
-        function gc!(LHS, X̂e, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ϵ)
-            LHS .= gc(X̂e, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ϵ)
+        function gc!(LHS, X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ϵ)
+            LHS .= gc(X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ϵ)
             return nothing
         end
     end
@@ -752,31 +753,38 @@ function get_mutating_gc_mhe(NT, gc)
 end
 
 """
-    test_custom_function_mhe(NT, model::SimModel, i_ym, He, gc!, nc, x̂op, p, direct) -> nothing
+    test_custom_function_mhe(NT, model::SimModel, i_ym, He, gc!, nc, nx̂, p, direct) -> nothing
 
 Test the custom functions `gc!` at the operating points.
 
 This function is called at the end of `MovingHorizonEstimator` construction. It warns the
-user if the custom constraint `gc!` function crashes at `model` operating points. It
-will also verify the custom function work with the growing windows, and with the `NaN` 
-values at the boundaries (see [`MovingHorizonEstimator`](@ref) Extended Help for details on
-the data windows). It should ease troubleshooting of simple bugs e.g.: the user forgets to
-set the `nc` argument.
+user if the custom constraint `gc!` function crashes at `model` initial guesses and
+operating points. It will also verify the custom function work with the growing windows, and
+with the `NaN` values at the boundaries (see [`MovingHorizonEstimator`](@ref) Extended Help
+for details on the data windows). It should ease troubleshooting of simple bugs e.g.: the
+user forgets to set the `nc` argument.
 """
-function test_custom_function_mhe(NT, model::SimModel, i_ym, He, gc!, nc, x̂op, p, direct)
-    nx̂, nŵ, nym = length(x̂op), length(x̂op), length(i_ym)
-    nu, nd = model.nu, model.nd
+function test_custom_function_mhe(NT, model::SimModel, i_ym, He, gc!, nc, nx̂, p, direct)
+    nŵ, nym = nx̂, length(i_ym)
+    nu, nd, na = model.nu, model.nd, get_na(model)
+    x̂s_0 = zeros(NT, nx̂)
+    x̂s_0[1:model.nx] .= model.xs_0
+    âs_0 = get_as_0(model)
     uop, dop, yop = model.uop, model.dop, model.yop
     yopm = yop[i_ym]
-    X̂e_He, V̂e_He,  Ŵe_He = repeat(x̂op, He+1), zeros(NT, (He+1)*nym), zeros(NT, (He+1)*nŵ)
-    Ue_He, Yem_He, De_He = repeat(uop, He+1), repeat(yopm, He+1),    repeat(dop, He+1)
+    X̂e_He, Âe_He = repeat(x̂s_0, He+1),    repeat(âs_0, He+1)
+    V̂e_He, Ŵe_He = zeros(NT, (He+1)*nym), zeros(NT, (He+1)*nŵ)
+    Ue_He, Yem_He, De_He = repeat(uop, He+1), repeat(yopm, He+1), repeat(dop, He+1)
     x̄ = zeros(NT, nx̂)
     P̄ = Hermitian(Matrix{NT}(I, nx̂, nx̂), :L)
     ε = zero(NT)
     gc = Vector{NT}(undef, nc) 
     try
         for i in 2:He+1
-            X̂e, V̂e, Ŵe  = X̂e_He[1:(i*nx̂)], V̂e_He[1:(i*nym)],  Ŵe_He[1:(i*nŵ)]
+            a = X̂e_He[1:(i*nx̂)]
+            b = Âe_He[1:(i*na)]
+            X̂e, Âe = X̂e_He[1:(i*nx̂)],  Âe_He[1:(i*na)]
+            V̂e, Ŵe = V̂e_He[1:(i*nym)], Ŵe_He[1:(i*nŵ)]
             Ue, Yem, De = Ue_He[1:(i*nu)], Yem_He[1:(i*nym)], De_He[1:(i*nd)]
             if direct
                 V̂e[1:nym] .= NaN
@@ -787,14 +795,14 @@ function test_custom_function_mhe(NT, model::SimModel, i_ym, He, gc!, nc, x̂op,
             end
             Ŵe[end-nŵ+1:end] .= NaN
             Ue[end-nu+1:end] .= NaN
-            gc!(gc, X̂e, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ε)
+            gc!(gc, X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, p, ε)
             all(isfinite, gc) || error("the gc function returned non-finite values: gc = $gc")
         end
     catch err
         @warn(
             """
-            Calling the gc function with X̂e, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, ε arguments
-            fixed at x̂op=$x̂op, uop=$uop, yop=$yop, dop=$dop, 
+            Calling the gc function with X̂e, Âe, V̂e, Ŵe, Ue, Yem, De, P̄, x̄, ε arguments
+            fixed at x̂s_0=$x̂s_0, âs_0=$âs_0, uop=$uop, yop=$yop, dop=$dop, 
             P̄=I, x̄=0, p=$p, ϵ=0 failed with the following stacktrace. 
             Did you forget to set the keyword argument p or nc? 
             Did you handle the growing data windows with the NaN values at the boundaries?
@@ -970,7 +978,7 @@ function setconstraint!(
             con.Âmin[i] = âmin[(i-1) % na + 1]
         end
     elseif !isnothing(Âmin)
-        size(X̂min) == (nÂe,) || throw(DimensionMismatch("Âmin size must be $((nÂe,))"))
+        size(Âmin) == (nÂe,) || throw(DimensionMismatch("Âmin size must be $((nÂe,))"))
         con.Âmin .= Âmin
     end
     if isnothing(Âmax) && !isnothing(âmax)
@@ -979,8 +987,8 @@ function setconstraint!(
             con.Âmax[i] = âmax[(i-1) % na + 1]
         end
     elseif !isnothing(Âmax)
-        size(X̂max) == (nÂe,) || throw(DimensionMismatch("Âmax size must be $((nÂe,))"))
-        con.Âmax .= Âmin
+        size(Âmax) == (nÂe,) || throw(DimensionMismatch("Âmax size must be $((nÂe,))"))
+        con.Âmax .= Âmax
     end
     if isnothing(Ŵmin) && !isnothing(ŵmin)
         size(ŵmin) == (nŵ,) || throw(DimensionMismatch("ŵmin size must be $((nŵ,))"))
@@ -1555,23 +1563,26 @@ function get_nonlinobj_op(
     nc, neq, ng = con.nc, con.neq, length(con.i_g)
     nŴ, nV̂, nX̂, nÂ, ng, nZ̃ = He*nx̂, He*nym, He*nx̂, He*na, length(con.i_g), length(estim.Z̃)
     nK̄, nU, nŶ = He*nk̄, He*nu, He*nŷ
-    nŴe, nX̂e, nV̂e = (He+1)*nx̂, (He+1)*nx̂, (He+1)*nym
+    nŴe, nX̂e, nÂe, nV̂e = (He+1)*nx̂, (He+1)*nx̂, (He+1)*na, (He+1)*nym
     strict = Val(true)
     J::Vector{JNT}                      = zeros(JNT, 1)
     x̂0arr::Vector{JNT}, x̄::Vector{JNT}  = zeros(JNT, nx̂),  zeros(JNT, nx̂)
     â0arr::Vector{JNT}, Â0::Vector{JNT} = zeros(JNT, na),  zeros(JNT, nÂ)
     Ŵ::Vector{JNT}                      = zeros(JNT, nŴ)
     V̂::Vector{JNT},     X̂0::Vector{JNT} = zeros(JNT, nV̂),  zeros(JNT, nX̂)
-    Ŵe::Vector{JNT}                     = zeros(JNT, nŴe)
-    V̂e::Vector{JNT},    X̂e::Vector{JNT} = zeros(JNT, nV̂e), zeros(JNT, nX̂e)
+    Ŵe::Vector{JNT},    V̂e::Vector{JNT} = zeros(JNT, nŴe), zeros(JNT, nV̂e)
+    X̂e::Vector{JNT},    Âe::Vector{JNT} = zeros(JNT, nX̂e), zeros(JNT, nÂe)
     K̄::Vector{JNT}                      = zeros(JNT, nK̄)
     Û0::Vector{JNT},    Ŷ0::Vector{JNT} = zeros(JNT, nU),  zeros(JNT, nŶ)
     Ûi::Vector{JNT}                     = zeros(JNT, nU)
     gc::Vector{JNT},    g::Vector{JNT}  = zeros(JNT, nc),  zeros(JNT, ng)
     geq::Vector{JNT}                    = zeros(JNT, neq)
-    function J!(Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq)
+    function J!(
+        Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq
+    )
         update_predictions!(
-            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+            estim, Z̃
         )
         return obj_nonlinprog(estim, model, x̄, V̂, Ŵ, Z̃)
     end
@@ -1579,7 +1590,7 @@ function get_nonlinobj_op(
     J_cache = (
         Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
         Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-        Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+        Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
         Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
         Cache(gc), Cache(g), Cache(geq)
     )
@@ -1678,15 +1689,15 @@ function get_nonlincon_oracle(
     ngi = sum(con.i_g)
     nŴ, nV̂, nX̂, nÂ, nZ̃ = He*nx̂, He*nym, He*nx̂, He*na, length(estim.Z̃)
     nK̄, nU, nŶ = He*nk̄, He*nu, He*nŷ
-    nŴe, nX̂e, nV̂e = (He+1)*nx̂, (He+1)*nx̂, (He+1)*nym
+    nŴe, nX̂e, nÂe, nV̂e = (He+1)*nx̂, (He+1)*nx̂, (He+1)*na, (He+1)*nym
     strict = Val(true)
     myInf                                 = convert(JNT, Inf)
     x̂0arr::Vector{JNT}, x̄::Vector{JNT}    = zeros(JNT, nx̂),  zeros(JNT, nx̂)
     â0arr::Vector{JNT}, Â0::Vector{JNT}   = zeros(JNT, na),  zeros(JNT, nÂ)
     Ŵ::Vector{JNT}                        = zeros(JNT, nŴ)
     V̂::Vector{JNT},     X̂0::Vector{JNT}   = zeros(JNT, nV̂),  zeros(JNT, nX̂)
-    Ŵe::Vector{JNT}                       = zeros(JNT, nŴe)
-    V̂e::Vector{JNT},    X̂e::Vector{JNT}   = zeros(JNT, nV̂e), zeros(JNT, nX̂e)
+    Ŵe::Vector{JNT},    V̂e::Vector{JNT}   = zeros(JNT, nŴe), zeros(JNT, nV̂e)
+    X̂e::Vector{JNT},    Âe::Vector{JNT}   = zeros(JNT, nX̂e), zeros(JNT, nÂe)
     K̄::Vector{JNT}                        = zeros(JNT, nK̄)
     Û0::Vector{JNT},    Ŷ0::Vector{JNT}   = zeros(JNT, nU),  zeros(JNT, nŶ)
     Ûi::Vector{JNT}                       = zeros(JNT, nU)
@@ -1695,18 +1706,22 @@ function get_nonlincon_oracle(
     gi::Vector{JNT}                       = zeros(JNT, ngi)
     λi::Vector{JNT},    λeq::Vector{JNT}  = rand(JNT, ngi),  rand(JNT, neq)
     # -------------- inequality constraint: nonlinear oracle -------------------------
-    function gi!(gi, Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq)
+    function gi!(
+        gi, Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq
+    )
         update_predictions!(
-            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+            estim, Z̃
         )
         gi .= @views g[i_g]
         return nothing
     end
     function ℓ_gi(
-        Z̃, λi, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, gi
+        Z̃, λi, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, gi
     )
         update_predictions!(
-            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+            estim, Z̃
         )
         gi .= @views g[i_g]
         return dot(λi, gi)
@@ -1715,7 +1730,7 @@ function get_nonlincon_oracle(
     ∇gi_cache = (
         Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
         Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-        Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+        Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
         Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
         Cache(gc), Cache(g), Cache(geq)
     )
@@ -1729,7 +1744,7 @@ function get_nonlincon_oracle(
         ∇²gi_cache = (
             Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
             Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-            Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+            Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
             Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
             Cache(gc), Cache(g), Cache(geq),
             Cache(gi)
@@ -1777,17 +1792,21 @@ function get_nonlincon_oracle(
         eval_hessian_lagrangian      = isnothing(hess) ? nothing          : ∇²gi_func!
     )
     # ------------- equality constraints : nonlinear oracle ------------------------------
-    function geq!(geq, Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g)
+    function geq!(
+        geq, Z̃, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g
+    )
         update_predictions!(
-            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+            estim, Z̃
         )
         return nothing
     end
     function ℓ_geq(
-        Z̃, λeq, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq
+        Z̃, λeq, x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq
     )
         update_predictions!(
-            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Û0, Ûi, K̄, Ŷ0, gc, g, geq, estim, Z̃
+            x̂0arr, â0arr, x̄, Ŵ, V̂, X̂0, Â0, Ŵe, V̂e, X̂e, Âe, Û0, Ûi, K̄, Ŷ0, gc, g, geq, 
+            estim, Z̃
         )
         return dot(λeq, geq)
     end
@@ -1795,7 +1814,7 @@ function get_nonlincon_oracle(
     ∇geq_cache = (
         Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
         Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-        Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+        Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
         Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
         Cache(gc), Cache(g)
     )
@@ -1808,7 +1827,7 @@ function get_nonlincon_oracle(
         ∇²geq_cache = (
             Cache(x̂0arr), Cache(â0arr), Cache(x̄), 
             Cache(Ŵ), Cache(V̂), Cache(X̂0), Cache(Â0), 
-            Cache(Ŵe), Cache(V̂e), Cache(X̂e),
+            Cache(Ŵe), Cache(V̂e), Cache(X̂e), Cache(Âe),
             Cache(Û0), Cache(Ûi), Cache(K̄), Cache(Ŷ0), 
             Cache(gc), Cache(g), Cache(geq)
         )
