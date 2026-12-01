@@ -1,8 +1,4 @@
-const DEFAULT_NONLINMHE_HESSIAN = AutoSparse(
-    AutoForwardDiff();
-    sparsity_detector=TracerSparsityDetector(),
-    coloring_algorithm=GreedyColoringAlgorithm(ALL_COLORING_ORDERS, postprocessing=true),
-)
+const DEFAULT_NONLINMHE_HESSIAN = AutoForwardDiff()
 
 @doc raw"""
 Include all the data for the constraints of [`MovingHorizonEstimator`](@ref).
