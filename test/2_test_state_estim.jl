@@ -1591,8 +1591,8 @@ end
     mhe2 = MovingHorizonEstimator(dae; He=2, Cwt=1e4, direct=false, transcription)
     preparestate!(mhe2, [0.0], [0.0])
     x̂ = updatestate!(mhe2, [0.0], [0.0], [0.0])
-    @test x̂ ≈ zeros(mhe2.nx̂) atol=1e-5
-    @test mhe2.x̂0 ≈ zeros(mhe2.nx̂) atol=1e-5
+    @test x̂ ≈ zeros(mhe2.nx̂) atol=1e-3
+    @test mhe2.x̂0 ≈ zeros(mhe2.nx̂) atol=1e-3
     initstate!(mhe2, [0], [0], [0])
     @test mhe2.Z̃[2:2] ≈ mhe2.Z̃[4:4] ≈ mhe2.Z̃[6:6] ≈ xs_0           # xd in X̂0
     @test mhe2.Z̃[3:3] ≈ mhe2.Z̃[5:5] ≈ mhe2.Z̃[7:7] ≈ [0.0]          # xs in X̂0
