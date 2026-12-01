@@ -296,17 +296,15 @@ time-invariant. More precisely, the concentration of the acid feed is assumed to
 disturbed by a random-walk, instead of the measured output. Among all the settings of the
 [`MovingHorizonEstimator`](@ref), a proper tuning of the covariance matrices through `σQ`,
 `σR` and `σP_0`, and a past horizon `He` long enough to see the main dynamics can improve
-the stability on a highly nonlinear and stiff plant model like here. An exact Hessian matrix
-with `hessian=true` also helps for DAEs, since the dynamics are encoded in the nonlinear
-equality constraints. We can also bound the three estimated states ``\mathbf{x̂}`` to
-positive values since they are concentrations in mol/L, and the estimated algebraic
-``\mathbf{â}`` to valid pH values:
+the stability on a highly nonlinear and stiff plant model like here. We can also bound the
+three estimated states ``\mathbf{x̂}`` to positive values since they are concentrations in
+mol/L, and the estimated algebraic ``\mathbf{â}`` to valid pH values:
 
 ```@example 1
+He = 8;
 nint_ym=0; nint_u=0;                            # disable the default stochastic model
-He = 8; hessian = true
 σQ = [0.5e-3, 0.5e-3, 0.9e-3]; σR=[0.05]; σP_0 = [0.05, 0.05, 1e-3]
-mhe = MovingHorizonEstimator(model; nint_ym, nint_u, He, hessian, σQ, σR, σP_0)
+mhe = MovingHorizonEstimator(model; nint_ym, nint_u, He, σQ, σR, σP_0)
 using JuMP; unset_time_limit_sec(mhe.optim)     # no wall time limit during optimization
 mhe = setconstraint!(mhe, x̂min=[0, 0, 0], âmin=[1.0], âmax=[14.0])
 ```
@@ -384,7 +382,7 @@ predictive control law. The controller regulates the effluent pH to 7.0, with an
 deviation of ±1.0. The base flow rate is also constrained between 0 and 20 L/min:
 
 ```@example 1
-nmpc = NonLinMPC(mhe, Hp=8, Hc=2, Nwt=[5.0], hessian=true)
+nmpc = NonLinMPC(mhe, Hp=8, Hc=2, Nwt=[5.0])
 using JuMP; unset_time_limit_sec(nmpc.optim)  # no wall time limit during optimization
 nmpc = setconstraint!(nmpc, ymin=[6], ymax=[8], umin=[0], umax=[20])
 ```
