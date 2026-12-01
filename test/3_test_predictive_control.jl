@@ -1042,55 +1042,21 @@ end
     f = (x,u,d,model) -> model.A*x + model.Bu*u + model.Bd*d
     h = (x,d,model)   -> model.C*x + model.Dd*d
     nonlinmodel = NonLinModel(f, h, 3000.0, 1, 2, 1, 1, solver=nothing, p=linmodel2)
-    
-    nmpc1 = NonLinMPC(nonlinmodel, Nwt=[0], Hp=100, Hc=1)
-    preparestate!(nmpc1, [0], [0])
-    # if d=[0.1], the output will eventually reach 7*0.1=0.7, no action needed (u=0):
-    d = [0.1]
-    u = moveinput!(nmpc1, 7d, d)
-    @test u ≈ [0] atol=5e-2
-    u = nmpc1(7d, d)
-    @test u ≈ [0] atol=5e-2
-    info = getinfo(nmpc1)
-    @test info[:u] ≈ u
-    @test info[:Ŷ][end] ≈ 7d[1] atol=5e-2
-    
-    nmpc2 = NonLinMPC(nonlinmodel, Nwt=[0], Cwt=Inf, Hp=100, Hc=1)
-    preparestate!(nmpc2, [0], [0])
-    u = moveinput!(nmpc2, 7d, d)
-    @test u ≈ [0] atol=5e-2
-    
-    nmpc3 = NonLinMPC(nonlinmodel, Hp=15, Mwt=[0], Nwt=[0], Lwt=[1])
+
+    transcription = SingleShooting()
+    nmpc3 = NonLinMPC(nonlinmodel; Hp=15, Mwt=[0], Nwt=[0], Lwt=[1], transcription)
     preparestate!(nmpc3, [0], [0])
-    u = moveinput!(nmpc3, [0], d, R̂u=fill(12, nmpc3.Hp))
+    u = moveinput!(nmpc3, [0], [0], R̂u=fill(12, nmpc3.Hp))
     @test u ≈ [12] atol=5e-2
 
-    nonlinmodel2 = NonLinModel{Float32}(f, h, 3000.0, 1, 2, 1, 1, solver=nothing, p=linmodel2)
-    nmpc7  = NonLinMPC(nonlinmodel2, Hp=10)
-    y = similar(nonlinmodel2.yop)
-    ModelPredictiveControl.h!(y, nonlinmodel2, Float32[0,0], Float32[0])
-    preparestate!(nmpc7, [0], [0])
-    @test moveinput!(nmpc7, [0], [0]) ≈ [0.0] atol=5e-2
-
-    nmpc10 = setconstraint!(NonLinMPC(
-        nonlinmodel, Nwt=[0], Hp=100, Hc=1, 
-        gradient=AutoFiniteDiff(),
-        jacobian=AutoFiniteDiff(),
-        hessian=AutoFiniteDiff()
-        ), ymax=[100], ymin=[-100]
-    )
-    preparestate!(nmpc10, [0], [0])
-    u = moveinput!(nmpc10, [10], [0])
+    transcription = SingleShooting()
+    nmpc4 = NonLinMPC(nonlinmodel; Nwt=[0], Hp=100, Hc=1, transcription)
+    preparestate!(nmpc4, [0], [0])
+    u = moveinput!(nmpc4, [10], [0])
     @test u ≈ [2] atol=5e-2
-    info = getinfo(nmpc10)
+    info = getinfo(nmpc4)
     @test info[:u] ≈ u
     @test info[:Ŷ][end] ≈ 10 atol=5e-2
-    
-    nmpc11 = NonLinMPC(nonlinmodel, Hp=10, Hc=[1, 2, 3, 4], Nwt=[10])
-    preparestate!(nmpc11, y, [0])
-    moveinput!(nmpc11, [10], [0])
-    ΔU_diff = diff(getinfo(nmpc11)[:U])
-    @test ΔU_diff[[2, 4, 5, 7, 8, 9]] ≈ zeros(6) atol=1e-9
 
     function f!(ẋ, x, u, d, p)
         ẋ[] = -p[] * (x[] - 0.2 * u[] - 0.2 * d[])
@@ -1118,16 +1084,24 @@ end
     f = (x,u,d,model) -> model.A*x + model.Bu*u + model.Bd*d
     h = (x,d,model)   -> model.C*x + model.Dd*d
     nonlinmodel = NonLinModel(f, h, 3000.0, 1, 2, 1, 1, solver=nothing, p=linmodel2)
-
-    transcription = MultipleShooting()
-    nmpc4 = NonLinMPC(nonlinmodel; Nwt=[0], Hp=100, Hc=1, transcription)
-    preparestate!(nmpc4, [0], [0])
-    u = moveinput!(nmpc4, [10], [0])
-    @test u ≈ [2] atol=5e-2
-    info = getinfo(nmpc4)
-    @test info[:u] ≈ u
-    @test info[:Ŷ][end] ≈ 10 atol=5e-2
     
+    nmpc1 = NonLinMPC(nonlinmodel, Nwt=[0], Hp=100, Hc=1)
+    preparestate!(nmpc1, [0], [0])
+    # if d=[0.1], the output will eventually reach 7*0.1=0.7, no action needed (u=0):
+    d = [0.1]
+    u = moveinput!(nmpc1, 7d, d)
+    @test u ≈ [0] atol=5e-2
+    u = nmpc1(7d, d)
+    @test u ≈ [0] atol=5e-2
+    info = getinfo(nmpc1)
+    @test info[:u] ≈ u
+    @test info[:Ŷ][end] ≈ 7d[1] atol=5e-2
+    
+    nmpc2 = NonLinMPC(nonlinmodel, Nwt=[0], Cwt=Inf, Hp=100, Hc=1)
+    preparestate!(nmpc2, [0], [0])
+    u = moveinput!(nmpc2, 7d, d)
+    @test u ≈ [0] atol=5e-2
+
     transcription = MultipleShooting(f_threads=true, h_threads=true)
     nmpc4t = NonLinMPC(nonlinmodel; Nwt=[0], Hp=100, Hc=1, transcription, hessian=true)
     nmpc4t = setconstraint!(nmpc4t, ymax=[100], ymin=[-100]) # coverage of getinfo! Hessians of Lagrangian
@@ -1137,6 +1111,33 @@ end
     info = getinfo(nmpc4t)
     @test info[:u] ≈ u
     @test info[:Ŷ][end] ≈ 10 atol=5e-2
+
+    nonlinmodel2 = NonLinModel{Float32}(f, h, 3000.0, 1, 2, 1, 1, solver=nothing, p=linmodel2)
+    nmpc7  = NonLinMPC(nonlinmodel2, Hp=10)
+    y = similar(nonlinmodel2.yop)
+    ModelPredictiveControl.h!(y, nonlinmodel2, Float32[0,0], Float32[0])
+    preparestate!(nmpc7, [0], [0])
+    @test moveinput!(nmpc7, [0], [0]) ≈ [0.0] atol=5e-2
+
+    nmpc10 = setconstraint!(NonLinMPC(
+        nonlinmodel, Nwt=[0], Hp=100, Hc=1, 
+        gradient=AutoFiniteDiff(),
+        jacobian=AutoFiniteDiff(),
+        hessian=AutoFiniteDiff()
+        ), ymax=[100], ymin=[-100]
+    )
+    preparestate!(nmpc10, [0], [0])
+    u = moveinput!(nmpc10, [10], [0])
+    @test u ≈ [2] atol=5e-2
+    info = getinfo(nmpc10)
+    @test info[:u] ≈ u
+    @test info[:Ŷ][end] ≈ 10 atol=5e-2
+    
+    nmpc11 = NonLinMPC(nonlinmodel, Hp=10, Hc=[1, 2, 3, 4], Nwt=[10])
+    preparestate!(nmpc11, y, [0])
+    moveinput!(nmpc11, [10], [0])
+    ΔU_diff = diff(getinfo(nmpc11)[:U])
+    @test ΔU_diff[[2, 4, 5, 7, 8, 9]] ≈ zeros(6) atol=1e-9
 
     function f!(ẋ, x, u, d, p)
         ẋ[] = -p[] * (x[] - 0.2 * u[] - 0.2 * d[])
@@ -1477,28 +1478,28 @@ end
     @test nmpc.con.c_x̂min ≈ [0.21,0.22,0.23,0.24,0.25,0.26]
     @test nmpc.con.c_x̂max ≈ [0.31,0.32,0.33,0.34,0.35,0.36]
 
-    nmpc_ms = NonLinMPC(nonlinmodel, Hp=1, Hc=1, transcription=MultipleShooting())
+    nmpc_ss = NonLinMPC(nonlinmodel, Hp=1, Hc=1, transcription=SingleShooting())
     
-    setconstraint!(nmpc_ms, ymin=[-6, -11],ymax=[55, 35])
-    @test nmpc_ms.con.Y0min ≈ [-6,-11]
-    @test nmpc_ms.con.Y0max ≈ [55,35]
-    setconstraint!(nmpc_ms, x̂min=[-21,-22,-23,-24,-25,-26], x̂max=[21,22,23,24,25,26])
-    @test nmpc_ms.con.x̂0min ≈ [-21,-22,-23,-24,-25,-26]
-    @test nmpc_ms.con.x̂0max ≈ [21,22,23,24,25,26]
+    setconstraint!(nmpc_ss, ymin=[-6, -11],ymax=[55, 35])
+    @test nmpc_ss.con.Y0min ≈ [-6,-11]
+    @test nmpc_ss.con.Y0max ≈ [55,35]
+    setconstraint!(nmpc_ss, x̂min=[-21,-22,-23,-24,-25,-26], x̂max=[21,22,23,24,25,26])
+    @test nmpc_ss.con.x̂0min ≈ [-21,-22,-23,-24,-25,-26]
+    @test nmpc_ss.con.x̂0max ≈ [21,22,23,24,25,26]
 
-    setconstraint!(nmpc_ms, c_ymin=[1.00,1.01], c_ymax=[1.02,1.03])
-    @test -nmpc_ms.con.A_Ymin ≈ zeros(0,9)
-    @test -nmpc_ms.con.A_Ymax ≈ zeros(0,9)
-    @test nmpc_ms.con.C_ymin ≈ [1.00,1.01]
-    @test nmpc_ms.con.C_ymax ≈ [1.02,1.03]
-    setconstraint!(nmpc_ms, 
+    setconstraint!(nmpc_ss, c_ymin=[1.00,1.01], c_ymax=[1.02,1.03])
+    @test -nmpc_ss.con.A_Ymin ≈ zeros(0,3)
+    @test -nmpc_ss.con.A_Ymax ≈ zeros(0,3)
+    @test nmpc_ss.con.C_ymin ≈ [1.00,1.01]
+    @test nmpc_ss.con.C_ymax ≈ [1.02,1.03]
+    setconstraint!(nmpc_ss, 
         c_x̂min=[0.21,0.22,0.23,0.24,0.25,0.26], 
         c_x̂max=[0.31,0.32,0.33,0.34,0.35,0.36]
     )
     @test -nmpc_lin.con.A_x̂min[:, end] ≈ [0.21,0.22,0.23,0.24,0.25,0.26]
     @test -nmpc_lin.con.A_x̂max[:, end] ≈ [0.31,0.32,0.33,0.34,0.35,0.36]
-    @test nmpc_ms.con.c_x̂min ≈ [0.21,0.22,0.23,0.24,0.25,0.26]
-    @test nmpc_ms.con.c_x̂max ≈ [0.31,0.32,0.33,0.34,0.35,0.36]
+    @test nmpc_ss.con.c_x̂min ≈ [0.21,0.22,0.23,0.24,0.25,0.26]
+    @test nmpc_ss.con.c_x̂max ≈ [0.31,0.32,0.33,0.34,0.35,0.36]
 
 end
 
@@ -1655,7 +1656,7 @@ end
     @test all(isapprox.(info[:gc][Hp+1:end], 0.0; atol=1e-1))
 
     nmpc_ms = NonLinMPC(
-        nonlinmodel; Hp, Hc=5, transcription=MultipleShooting(), gc, nc=2Hp, p=[0; 0]
+        nonlinmodel; Hp, Hc=5, transcription=SingleShooting(), gc, nc=2Hp, p=[0; 0]
     )
     JuMP.set_attribute(nmpc_ms.optim, "constr_viol_tol", 1e-3)
 
@@ -1757,7 +1758,7 @@ end
     @test mpc.weights.Ñ_Hc ≈ diagm([0.1;1e6])
     @test mpc.weights.L_Hp ≈ diagm(1.1:1000.1)
     f = (x,u,d,_) -> estim.model.A*x + estim.model.Bu*u + estim.model.Bd*d
-    h = (x,d,_)   -> estim.model.C*x + estim.model.Du*d
+    h = (x,d,_)   -> estim.model.C*x + estim.model.Dd*d
     nonlinmodel = NonLinModel(f, h, 10.0, 1, 1, 1)
     nmpc = NonLinMPC(nonlinmodel, Nwt=[0], Cwt=1e4, Hp=1000, Hc=10)
     setmodel!(nmpc, Mwt=[100], Nwt=[200], Lwt=[300])
