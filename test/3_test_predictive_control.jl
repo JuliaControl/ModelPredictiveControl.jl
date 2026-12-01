@@ -1466,8 +1466,8 @@ end
     @test -nmpc.con.A_ΔUmin[:, end] ≈ [0.05,0.06]
     @test -nmpc.con.A_ΔUmax[:, end] ≈ [0.07,0.08]
     setconstraint!(nmpc, c_ymin=[1.00,1.01], c_ymax=[1.02,1.03])
-    @test -nmpc.con.A_Ymin ≈ zeros(0,3)
-    @test -nmpc.con.A_Ymax ≈ zeros(0,3)
+    @test -nmpc.con.A_Ymin ≈ zeros(0,9)
+    @test -nmpc.con.A_Ymax ≈ zeros(0,9)
     @test nmpc.con.C_ymin ≈ [1.00,1.01]
     @test nmpc.con.C_ymax ≈ [1.02,1.03]
     setconstraint!(nmpc, 
