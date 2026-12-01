@@ -810,7 +810,7 @@ end
     nmpc0 = NonLinMPC(linmodel1, Hp=15)
     @test isa(nmpc0.estim, SteadyKalmanFilter)
     nmpc3 = NonLinMPC(linmodel1, Hp=15, Hc=4, Cwt=1e4)
-    @test size(nmpc3.Ẽ, 2) == 4*linmodel1.nu + 1
+    @test size(nmpc3.Ẽ, 2) == 4*linmodel1.nu + 15*linmodel1.nx + 15*linmodel.ny + 1
     @test nmpc3.weights.Ñ_Hc[end] == 1e4
     nmpc4 = NonLinMPC(linmodel1, Hp=15, Mwt=[1,2])
     @test nmpc4.weights.M_Hp ≈ Diagonal(diagm(repeat(Float64[1, 2], 15)))
