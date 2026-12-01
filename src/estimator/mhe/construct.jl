@@ -368,7 +368,7 @@ at each time step for the optimization.
    of the nonlinear constraints, see `gradient` above for the options (default in Extended Help).
 - `hessian=true` : an `AbstractADType` backend for the Hessian of the Lagrangian, see 
    `gradient` above for the options. Use `false` to skip it and use the quasi-Newton
-   method of `optim` (see Extended Help for default).
+   method of `optim` (see Extended Help for the default).
 - `covestim=nothing`: a [`StateEstimator`](@ref) object for the arrival covariance estimation
    ``\mathbf{P̂}_{k-N_k}(k-N_k+p)``, `nothing` means the default choice (see Extended Help).
 - `direct=true`: construct with a direct transmission from ``\mathbf{y^m}`` (a.k.a. current
