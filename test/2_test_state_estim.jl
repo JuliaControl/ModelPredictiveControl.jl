@@ -2152,7 +2152,7 @@ end
     @test x̂ ≈ [8.0 + 0.9] atol=1e-3
 
     f(x,u,d,model) = model.A*x + model.Bu*u + model.Bd*d
-    h(x,d,model)   = model.C*x + model.Du*d
+    h(x,d,model)   = model.C*x + model.Dd*d
     nonlinmodel = NonLinModel(f, h, 10.0, 1, 1, 1, p=linmodel, solver=nothing)
     mhe5 = MovingHorizonEstimator(nonlinmodel; He, nint_ym=0)
     setmodel!(mhe5, Q̂=[1e-3], R̂=[1e-6])
