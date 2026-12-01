@@ -366,9 +366,9 @@ at each time step for the optimization.
    function when `model` is not a [`LinModel`](@ref), see [`DifferentiationInterface` doc](@extref DifferentiationInterface List).
 - `jacobian=default_jacobian(transcription)` : an `AbstractADType` backend for the Jacobian
    of the nonlinear constraints, see `gradient` above for the options (default in Extended Help).
-- `hessian=false` : an `AbstractADType` backend for the Hessian of the Lagrangian, see 
-   `gradient` above for the options. The default `false` skip it and use the quasi-Newton
-   method of `optim` (see Extended Help).
+- `hessian=true` : an `AbstractADType` backend for the Hessian of the Lagrangian, see 
+   `gradient` above for the options. Use `false` to skip it and use the quasi-Newton
+   method of `optim` (see Extended Help for default).
 - `covestim=nothing`: a [`StateEstimator`](@ref) object for the arrival covariance estimation
    ``\mathbf{P̂}_{k-N_k}(k-N_k+p)``, `nothing` means the default choice (see Extended Help).
 - `direct=true`: construct with a direct transmission from ``\mathbf{y^m}`` (a.k.a. current
@@ -385,7 +385,7 @@ MovingHorizonEstimator estimator with a sample time Ts = 5.0 s:
 ├ transcription: SingleShooting
 ├ gradient: AutoForwardDiff
 ├ jacobian: AutoForwardDiff
-├ hessian: nothing
+├ hessian: AutoSparse (AutoForwardDiff, TracerSparsityDetector, GreedyColoringAlgorithm)
 ├ arrival covariance: UnscentedKalmanFilter 
 ├ direct: true
 └ dimensions:
@@ -575,7 +575,7 @@ function MovingHorizonEstimator(
     optim::JM = default_optim_mhe(model, nc),
     gradient::AbstractADType = DEFAULT_GRADIENT,
     jacobian::AbstractADType = default_jacobian(transcription),
-    hessian::Union{AbstractADType, Bool, Nothing} = false,
+    hessian::Union{AbstractADType, Bool, Nothing} = true,
     covestim::Union{StateEstimator, Nothing} = nothing,
     direct = true,
     σP_0       = sigmaP_0,
@@ -608,7 +608,7 @@ end
         optim=default_optim_mhe(model, nc), 
         gradient=AutoForwardDiff(),
         jacobian=AutoForwardDiff(),
-        hessian=false,
+        hessian=true,
         covestim=nothing,
         direct=true
     )
@@ -629,7 +629,7 @@ function MovingHorizonEstimator(
     optim::JM = default_optim_mhe(model, nc),
     gradient::AbstractADType = DEFAULT_GRADIENT,
     jacobian::AbstractADType = default_jacobian(transcription),
-    hessian::Union{AbstractADType, Bool, Nothing} = false,
+    hessian::Union{AbstractADType, Bool, Nothing} = true,
     covestim::Union{StateEstimator, Nothing} = nothing,
     direct = true
 ) where {NT<:Real, SM<:SimModel{NT}, JM<:JuMP.GenericModel}
