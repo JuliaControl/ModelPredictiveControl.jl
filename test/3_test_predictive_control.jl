@@ -809,8 +809,11 @@ end
     linmodel1 = LinModel(sys,Ts,i_d=[3])
     nmpc0 = NonLinMPC(linmodel1, Hp=15)
     @test isa(nmpc0.estim, SteadyKalmanFilter)
+    @test nmpc0.transcription isa MultipleShooting
+    @test length(nmpc0.Z̃) == linmodel1.nu*nmpc0.Hc + nmpc0.estim.nx̂*nmpc0.Hp + nmpc0.nϵ
+    @test size(nmpc0.con.Aeq, 1) == nmpc0.estim.nx̂*nmpc0.Hp
     nmpc3 = NonLinMPC(linmodel1, Hp=15, Hc=4, Cwt=1e4)
-    @test size(nmpc3.Ẽ, 2) == 4*linmodel1.nu + 15*linmodel1.nx + 15*linmodel.ny + 1
+    @test size(nmpc3.Ẽ, 2) == 4*linmodel1.nu + 15*linmodel1.nx + 15*linmodel1.ny + 1
     @test nmpc3.weights.Ñ_Hc[end] == 1e4
     nmpc4 = NonLinMPC(linmodel1, Hp=15, Mwt=[1,2])
     @test nmpc4.weights.M_Hp ≈ Diagonal(diagm(repeat(Float64[1, 2], 15)))
@@ -840,10 +843,10 @@ end
     LHS = zeros(1)
     nmpc15.con.gc!(LHS,[1,2],[3,4],[4,6],10,0.1) 
     @test LHS ≈ [10*dot([1,2],[3,4])+sum([4,6])+0.1]
-    nmpc17 = NonLinMPC(linmodel1, Hp=10, transcription=MultipleShooting())
-    @test nmpc17.transcription == MultipleShooting()
-    @test length(nmpc17.Z̃) == linmodel1.nu*nmpc17.Hc + nmpc17.estim.nx̂*nmpc17.Hp + nmpc17.nϵ
-    @test size(nmpc17.con.Aeq, 1) == nmpc17.estim.nx̂*nmpc17.Hp
+    nmpc17 = NonLinMPC(linmodel1, Hp=10, transcription=SingleShooting())
+    @test nmpc17.transcription isa SingleShooting
+    @test length(nmpc17.Z̃) == linmodel1.nu*nmpc17.Hc + nmpc17.nϵ
+    @test size(nmpc17.con.Aeq, 1) == 0
     
     @test_throws DimensionMismatch NonLinMPC(linmodel1, Hp=15, Ewt=[1, 1])
     @test_throws ErrorException NonLinMPC(linmodel1, Hp=15, JE  = (_,_,_)->0.0)
@@ -861,17 +864,18 @@ end
     using JuMP, Ipopt, DifferentiationInterface
     import FiniteDiff
     linmodel1 = LinModel(sys,Ts,i_d=[3])
-    nmpc0 = NonLinMPC(linmodel1, Hp=15)
-    @test isa(nmpc0.estim, SteadyKalmanFilter)
     f = (x,u,d,model) -> model.A*x + model.Bu*u + model.Bd*d
     h = (x,d,model)   -> model.C*x + model.Dd*d
     nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 1, p=linmodel1, solver=nothing)
 
     nmpc1 = NonLinMPC(nonlinmodel, Hp=15)
     @test isa(nmpc1.estim, UnscentedKalmanFilter)
-    @test size(nmpc1.R̂y, 1) == 15*nmpc1.estim.model.ny
+    @test nmpc1.transcription isa MultipleShooting
+    @test length(nmpc1.Z̃) == nonlinmodel.nu*nmpc1.Hc + nmpc1.estim.nx̂*nmpc1.Hp + nmpc1.nϵ
+    @test nmpc1.con.neq == nonlinmodel.nx*nmpc1.Hp
+    @test size(nmpc1.R̂y, 1) == nmpc1.Hp*nmpc1.estim.model.ny
     nmpc2 = NonLinMPC(nonlinmodel, Hp=15, Hc=4, Cwt=Inf)
-    @test size(nmpc2.Ẽ, 2) == 4*nonlinmodel.nu
+    @test size(nmpc2.Ẽ, 2) == nmpc2.Hc*nonlinmodel.nu + nmpc2.estim.nx̂*nmpc2.Hp + nmpc2.nϵ
     optim = JuMP.Model(optimizer_with_attributes(Ipopt.Optimizer, "nlp_scaling_max_gradient"=>1.0))
     nmpc8 = NonLinMPC(nonlinmodel, Hp=15, optim=optim)
     @test solver_name(nmpc8.optim) == "Ipopt"
@@ -883,10 +887,10 @@ end
     @test nmpc11.estim.nint_u  == [1, 1]
     @test nmpc11.estim.nint_ym == [0, 0]
     gc! = (LHS,_,_,_,_,_)-> (LHS .= 0.0) # useless, only for coverage
-    nmpc16 = NonLinMPC(nonlinmodel, Hp=10, transcription=MultipleShooting(), nc=10, gc=gc!)
-    @test isa(nmpc16.transcription, MultipleShooting)
-    @test length(nmpc16.Z̃) == nonlinmodel.nu*nmpc16.Hc + nmpc16.estim.nx̂*nmpc16.Hp + nmpc16.nϵ
-    @test nmpc16.con.neq == nmpc16.estim.model.nx*nmpc16.Hp
+    nmpc16 = NonLinMPC(nonlinmodel, Hp=10, transcription=SingleShooting(), nc=10, gc=gc!)
+    @test nmpc16.transcription isa SingleShooting
+    @test length(nmpc16.Z̃) == nonlinmodel.nu*nmpc16.Hc + nmpc16.nϵ
+    @test nmpc16.con.neq == 0
     @test nmpc16.con.nc == 10
     nonlinmodel_c = NonLinModel((ẋ,x,u,_,_)->ẋ .= -0.1x .+ u, (y,x,_,_)->y.=x, 1, 1, 1, 1)
     nmpc17 = NonLinMPC(nonlinmodel_c, Hp=10, transcription=TrapezoidalCollocation(), nc=10, gc=gc!)
@@ -916,7 +920,8 @@ end
     @test nmpc20.hessian == SecondOrder(AutoForwardDiff(), AutoForwardDiff())
     @test_nowarn repr(nmpc20) # printing SecondOrder backends, for coverage
 
-    nonlinmodel2 = NonLinModel{Float32}(f, h, Ts, 2, 4, 2, 1, solver=nothing)
+    linmodel2 = LinModel{Float32}(linmodel1.A, linmodel1.Bu, linmodel1.C, linmodel1.Bd, linmodel1.Dd, Ts)
+    nonlinmodel2 = NonLinModel{Float32}(f, h, Ts, 2, 4, 2, 1, solver=nothing, p=linmodel2)
     nmpc15  = NonLinMPC(nonlinmodel2, Hp=15)
     @test isa(nmpc15, NonLinMPC{Float32})
     @test isa(nmpc15.estim, UnscentedKalmanFilter{Float32})
@@ -959,6 +964,21 @@ end
 end
 
 @testitem "NonLinMPC moves & getinfo (LinModel, SS)" setup=[SetupMPCtests] begin
+    using .SetupMPCtests, ControlSystemsBase, LinearAlgebra
+    using DifferentiationInterface
+    import FiniteDiff
+    linmodel = setop!(LinModel(tf(5, [2000, 1]), 3000.0), yop=[10])
+    
+    nmpc9 = NonLinMPC(linmodel, Nwt=[0], Hp=100, Hc=1, transcription=SingleShooting())
+    preparestate!(nmpc9, [10])
+    u = moveinput!(nmpc9, [20])
+    @test u ≈ [2] atol=5e-2
+    info = getinfo(nmpc9)
+    @test info[:u] ≈ u
+    @test info[:Ŷ][end] ≈ 20 atol=5e-2
+end
+
+@testitem "NonLinMPC moves & getinfo (LinModel, MS)" setup=[SetupMPCtests] begin
     using .SetupMPCtests, ControlSystemsBase, LinearAlgebra
     using DifferentiationInterface
     import FiniteDiff
@@ -1012,21 +1032,6 @@ end
     )
 
     @test_nowarn ModelPredictiveControl.info2debugstr(info)
-end
-
-@testitem "NonLinMPC moves & getinfo (LinModel, MS)" setup=[SetupMPCtests] begin
-    using .SetupMPCtests, ControlSystemsBase, LinearAlgebra
-    using DifferentiationInterface
-    import FiniteDiff
-    linmodel = setop!(LinModel(tf(5, [2000, 1]), 3000.0), yop=[10])
-    
-    nmpc9 = NonLinMPC(linmodel, Nwt=[0], Hp=100, Hc=1, transcription=MultipleShooting())
-    preparestate!(nmpc9, [10])
-    u = moveinput!(nmpc9, [20])
-    @test u ≈ [2] atol=5e-2
-    info = getinfo(nmpc9)
-    @test info[:u] ≈ u
-    @test info[:Ŷ][end] ≈ 20 atol=5e-2
 end
 
 @testitem "NonLinMPC moves & getinfo (NonLinModel, SS)" setup=[SetupMPCtests] begin
