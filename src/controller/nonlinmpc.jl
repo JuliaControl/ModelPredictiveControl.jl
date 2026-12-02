@@ -253,10 +253,10 @@ julia> mpc = NonLinMPC(model, Hp=20, Hc=10, transcription=SingleShooting())
 NonLinMPC controller with a sample time Ts = 5.0 s:
 ├ estimator: UnscentedKalmanFilter
 ├ model: NonLinModel
-├ optimizer: Ipopt 
+├ optimizer: Ipopt
 ├ transcription: SingleShooting
 ├ gradient: AutoForwardDiff
-├ jacobian: AutoSparse (AutoForwardDiff, TracerSparsityDetector, GreedyColoringAlgorithm)
+├ jacobian: AutoForwardDiff
 ├ hessian: nothing
 └ dimensions:
   │ ├ 20 prediction steps Hp
@@ -267,11 +267,11 @@ NonLinMPC controller with a sample time Ts = 5.0 s:
   │ ├  0 unmeasured outputs yu
   │ └  0 measured disturbances d
   └ optimization:
-    ├ 51 decision variables Z̃ (1 slack variable, 1 bounds)
+    ├ 11 decision variables Z̃ (1 slack variable, 1 bounds)
     ├  0 linear inequality constraints A (0 custom)
-    ├ 20 linear equality constraints Aeq
+    ├  0 linear equality constraints Aeq
     ├  0 nonlinear inequality constraints g (0 custom)
-    └ 20 nonlinear equality constraints geq
+    └  0 nonlinear equality constraints geq
 ```
 
 # Extended Help
