@@ -173,14 +173,14 @@ subject to [`setconstraint!`](@ref) bounds, and the custom inequality constraint
 ```math
 \mathbf{g_c}(\mathbf{U_e, Ŷ_e, D̂_e, p}, ϵ) ≤ \mathbf{0}
 ```
-with the decision variables ``\mathbf{Z}`` and slack ``ϵ``. By default, a [`SingleShooting`](@ref)
-transcription method is used, hence ``\mathbf{Z=ΔU}``. The economic function ``J_E`` can
-penalizes solutions with high economic costs. Setting all the weights to 0 except ``E``
-creates a pure economic model predictive controller (EMPC). As a matter of fact, ``J_E`` can
-be any nonlinear function as a custom objective, even if there is no economic interpretation
-to it. The arguments of ``J_E`` and ``\mathbf{g_c}`` include the manipulated inputs,
-predicted outputs and measured disturbances, extended from ``k`` to ``k+H_p`` (inclusively,
-see Extended Help for more details):
+with the decision variables ``\mathbf{Z}`` and slack ``ϵ``. The transcription method defines
+the content of ``\mathbf{Z}`` (default to [`MultipleShooting`](@ref)). The economic function
+``J_E`` can penalizes solutions with high economic costs. Setting all the weights to zero
+except ``E`` creates a pure economic model predictive controller (EMPC). As a matter of
+fact, ``J_E`` can be any nonlinear function as a custom objective, even if there is no
+economic interpretation to it. The arguments of ``J_E`` and ``\mathbf{g_c}`` include the
+manipulated inputs, predicted outputs and measured disturbances, extended from ``k`` to
+``k+H_p`` (inclusively, see Extended Help for more details):
 ```math
     \mathbf{U_e} = \begin{bmatrix} \mathbf{U}      \\ \mathbf{u}(k+H_p-1)   \end{bmatrix}  , \quad
     \mathbf{Ŷ_e} = \begin{bmatrix} \mathbf{ŷ}(k)   \\ \mathbf{Ŷ}            \end{bmatrix}  , \quad
