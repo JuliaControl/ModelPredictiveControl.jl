@@ -128,8 +128,8 @@ nmpc = setconstraint!(nmpc; umin, umax)
 
 The option `Cwt=Inf` disables the slack variable `ϵ` for constraint softening. By default,
 [`NonLinMPC`](@ref) controllers use [`Ipopt`](https://coin-or.github.io/Ipopt/) and a direct
-[`SingleShooting`](@ref) transcription method to solve the optimal control problem. We test
-`mpc` performance on `plant` by imposing an angular setpoint of 180° (inverted position):
+[`MultipleShooting`](@ref) transcription method to solve the optimal control problem. We
+test `mpc` performance on `plant` by imposing an angular setpoint of 180° (inverted position):
 
 ```@example man_nonlin
 using JuMP; unset_time_limit_sec(nmpc.optim) # hide
@@ -303,7 +303,7 @@ We construct the controller by enabling relaxation with the `Cwt` argument, and 
 specifying the number of custom inequality constraints `nc`:
 
 ```@example man_nonlin
-Cwt, Pmax, nc = 1e5, 3, Hp+1
+Cwt, Pmax, nc = 5e4, 3, Hp+1
 nmpc2 = NonLinMPC(estim2; Hp, Hc, Nwt=Nwt, Mwt=[0.5, 0], Cwt, gc!, nc, p=Pmax)
 nmpc2 = setconstraint!(nmpc2; umin, umax)
 using JuMP; unset_time_limit_sec(nmpc2.optim) # hide
@@ -359,7 +359,7 @@ A [`SteadyKalmanFilter`](@ref) and a [`LinMPC`](@ref) are designed from `linmode
 ```@example man_nonlin
 skf = SteadyKalmanFilter(linmodel; σQ, σR, nint_u, σQint_u)
 mpc = LinMPC(skf; Hp, Hc, Mwt, Nwt, Cwt=Inf)
-mpc = setconstraint!(mpc, umin=[-1.5], umax=[+1.5])
+mpc = setconstraint!(mpc; umin, umax)
 ```
 
 The linear controller satisfactorily rejects the 10° step disturbance:

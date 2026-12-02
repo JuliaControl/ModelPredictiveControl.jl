@@ -173,14 +173,14 @@ subject to [`setconstraint!`](@ref) bounds, and the custom inequality constraint
 ```math
 \mathbf{g_c}(\mathbf{U_e, Ŷ_e, D̂_e, p}, ϵ) ≤ \mathbf{0}
 ```
-with the decision variables ``\mathbf{Z}`` and slack ``ϵ``. By default, a [`SingleShooting`](@ref)
-transcription method is used, hence ``\mathbf{Z=ΔU}``. The economic function ``J_E`` can
-penalizes solutions with high economic costs. Setting all the weights to 0 except ``E``
-creates a pure economic model predictive controller (EMPC). As a matter of fact, ``J_E`` can
-be any nonlinear function as a custom objective, even if there is no economic interpretation
-to it. The arguments of ``J_E`` and ``\mathbf{g_c}`` include the manipulated inputs,
-predicted outputs and measured disturbances, extended from ``k`` to ``k+H_p`` (inclusively,
-see Extended Help for more details):
+with the decision variables ``\mathbf{Z}`` and slack ``ϵ``. The transcription method defines
+the content of ``\mathbf{Z}`` (default to [`MultipleShooting`](@ref)). The economic function
+``J_E`` can penalizes solutions with high economic costs. Setting all the weights to zero
+except ``E`` creates a pure economic model predictive controller (EMPC). As a matter of
+fact, ``J_E`` can be any nonlinear function as a custom objective, even if there is no
+economic interpretation to it. The arguments of ``J_E`` and ``\mathbf{g_c}`` include the
+manipulated inputs, predicted outputs and measured disturbances, extended from ``k`` to
+``k+H_p`` (inclusively, see Extended Help for more details):
 ```math
     \mathbf{U_e} = \begin{bmatrix} \mathbf{U}      \\ \mathbf{u}(k+H_p-1)   \end{bmatrix}  , \quad
     \mathbf{Ŷ_e} = \begin{bmatrix} \mathbf{ŷ}(k)   \\ \mathbf{Ŷ}            \end{bmatrix}  , \quad
@@ -232,7 +232,7 @@ This controller allocates memory at each time step for the optimization.
 - `nc=0` : number of custom nonlinear inequality constraints.
 - `p=model.p` : ``J_E`` and ``\mathbf{g_c}`` functions parameter ``\mathbf{p}`` (any type).
 - `transcription=default_transcription(model)` : a [`TranscriptionMethod`](@ref) object,
-   default to [`SingleShooting`](@ref) or `model.transcription` for [`NonLinModelDAE`](@ref).
+   default to [`MultipleShooting`](@ref) or `model.transcription` for [`NonLinModelDAE`](@ref).
 - `optim=JuMP.Model(Ipopt.Optimizer)` : nonlinear optimizer used in the predictive
    controller, provided as a [`JuMP.Model`](@extref) object (default to [`Ipopt`](https://github.com/jump-dev/Ipopt.jl) optimizer).
 - `gradient=AutoForwardDiff()` : an `AbstractADType` backend for the gradient of the objective
@@ -249,14 +249,14 @@ This controller allocates memory at each time step for the optimization.
 ```jldoctest
 julia> model = NonLinModel((x,u,_,_)->0.5x+u, (x,_,_)->x, 5, 1, 1, 1, solver=nothing);
 
-julia> mpc = NonLinMPC(model, Hp=20, Hc=10, transcription=MultipleShooting())
+julia> mpc = NonLinMPC(model, Hp=20, Hc=10, transcription=SingleShooting())
 NonLinMPC controller with a sample time Ts = 5.0 s:
 ├ estimator: UnscentedKalmanFilter
 ├ model: NonLinModel
-├ optimizer: Ipopt 
-├ transcription: MultipleShooting
+├ optimizer: Ipopt
+├ transcription: SingleShooting
 ├ gradient: AutoForwardDiff
-├ jacobian: AutoSparse (AutoForwardDiff, TracerSparsityDetector, GreedyColoringAlgorithm)
+├ jacobian: AutoForwardDiff
 ├ hessian: nothing
 └ dimensions:
   │ ├ 20 prediction steps Hp
@@ -267,11 +267,11 @@ NonLinMPC controller with a sample time Ts = 5.0 s:
   │ ├  0 unmeasured outputs yu
   │ └  0 measured disturbances d
   └ optimization:
-    ├ 51 decision variables Z̃ (1 slack variable, 1 bounds)
+    ├ 11 decision variables Z̃ (1 slack variable, 1 bounds)
     ├  0 linear inequality constraints A (0 custom)
-    ├ 20 linear equality constraints Aeq
+    ├  0 linear equality constraints Aeq
     ├  0 nonlinear inequality constraints g (0 custom)
-    └ 20 nonlinear equality constraints geq
+    └  0 nonlinear equality constraints geq
 ```
 
 # Extended Help
@@ -398,10 +398,10 @@ julia> mpc = NonLinMPC(estim, Hp=20, Cwt=1e4)
 NonLinMPC controller with a sample time Ts = 5.0 s:
 ├ estimator: UnscentedKalmanFilter
 ├ model: NonLinModel
-├ optimizer: Ipopt 
-├ transcription: SingleShooting
+├ optimizer: Ipopt
+├ transcription: MultipleShooting
 ├ gradient: AutoForwardDiff
-├ jacobian: AutoForwardDiff
+├ jacobian: AutoSparse (AutoForwardDiff, TracerSparsityDetector, GreedyColoringAlgorithm)
 ├ hessian: nothing
 └ dimensions:
   │ ├ 20 prediction steps Hp
@@ -412,11 +412,11 @@ NonLinMPC controller with a sample time Ts = 5.0 s:
   │ ├  0 unmeasured outputs yu
   │ └  0 measured disturbances d
   └ optimization:
-    ├ 3 decision variables Z̃ (1 slack variable, 1 bounds)
-    ├ 0 linear inequality constraints A (0 custom)
-    ├ 0 linear equality constraints Aeq
-    ├ 0 nonlinear inequality constraints g (0 custom)
-    └ 0 nonlinear equality constraints geq
+    ├ 43 decision variables Z̃ (1 slack variable, 1 bounds)
+    ├  0 linear inequality constraints A (0 custom)
+    ├ 20 linear equality constraints Aeq
+    ├  0 nonlinear inequality constraints g (0 custom)
+    └ 20 nonlinear equality constraints geq
 ```
 """
 function NonLinMPC(
@@ -464,7 +464,11 @@ end
 
 default_estimator(model::SimModelODE; kwargs...) = UnscentedKalmanFilter(model; kwargs...)
 default_estimator(model::SimModelDAE; kwargs...) = MovingHorizonEstimator(model; kwargs...)
-default_estimator(model::LinModel; kwargs...) = SteadyKalmanFilter(model; kwargs...)
+default_estimator(model::LinModel; kwargs...)    = SteadyKalmanFilter(model; kwargs...)
+
+"Default to `MultipleShooting()`, or `model.transcription` if `model` is a `NonLinModelDAE`."
+default_transcription(::SimModel) = MultipleShooting()
+default_transcription(model::NonLinModelDAE) = model.transcription
 
 """
     validate_JE(NT, JE) -> nothing
