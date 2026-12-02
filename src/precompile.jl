@@ -84,7 +84,7 @@ R̂y = repeat([55; 30], 3)
     nlmodel = setop!(nlmodel, uop=[10, 10], yop=[50, 30])
     y = nlmodel()
 
-    transcription = MultipleShooting(f_threads=true)
+    transcription = MultipleShooting()
     nmpc_ukf = setconstraint!(
         NonLinMPC(nlmodel; Hp=3, Mwt=[0, 0], Ewt=1, JE=JE, p=R̂y, transcription),
         ymin=[45, -Inf]
