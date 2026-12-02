@@ -658,7 +658,7 @@ function MovingHorizonEstimator(
 end
 
 "Default to `Singlehooting()`, or `model.transcription` if `model` is a `NonLinModelDAE`."
-default_transcription_mhe(::SimModel) = MultipleShooting()
+default_transcription_mhe(::SimModel) = SingleShooting()
 default_transcription_mhe(model::NonLinModelDAE) = model.transcription
 
 "Default optimizer for MHE, depending on the model and the number of custom NL constraints."
