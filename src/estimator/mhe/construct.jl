@@ -357,7 +357,7 @@ at each time step for the optimization.
    not (details in Extended Help).
 - `nc=0` : number of custom nonlinear inequality constraints.
 - `p=model.p` : ``\mathbf{g_c}`` functions parameter ``\mathbf{p}`` (any type).
-- `transcription=default_transcription(model)` : a [`TranscriptionMethod`](@ref) object,
+- `transcription=default_transcription_mhe(model)` : a [`TranscriptionMethod`](@ref) object,
    default to [`SingleShooting`](@ref) or `model.transcription` for [`NonLinModelDAE`](@ref).
 - `optim=default_optim_mhe(model,nc)` : a [`JuMP.Model`](@extref) object with a quadratic or
    nonlinear optimizer for solving (default to [`Ipopt`](https://github.com/jump-dev/Ipopt.jl),
@@ -571,7 +571,7 @@ function MovingHorizonEstimator(
     gc ::Function = gc!,
     nc ::Int = 0,
     p = model.p,
-    transcription::TranscriptionMethod = default_transcription(model),
+    transcription::TranscriptionMethod = default_transcription_mhe(model),
     optim::JM = default_optim_mhe(model, nc),
     gradient::AbstractADType = DEFAULT_GRADIENT,
     jacobian::AbstractADType = default_jacobian(transcription),
@@ -604,7 +604,7 @@ end
         gc!=(_,_,_,_,_,_,_,_,_,_,_,_) -> nothing,
         gc=gc!,
         nc=0,
-        transcription=default_transcription(model),
+        transcription=default_transcription_mhe(model),
         optim=default_optim_mhe(model, nc), 
         gradient=AutoForwardDiff(),
         jacobian=AutoForwardDiff(),
@@ -625,7 +625,7 @@ function MovingHorizonEstimator(
     gc ::Function = gc!,
     nc = 0,
     p = model.p,
-    transcription::TranscriptionMethod = default_transcription(model),
+    transcription::TranscriptionMethod = default_transcription_mhe(model),
     optim::JM = default_optim_mhe(model, nc),
     gradient::AbstractADType = DEFAULT_GRADIENT,
     jacobian::AbstractADType = default_jacobian(transcription),
@@ -656,6 +656,10 @@ function MovingHorizonEstimator(
         direct
     )
 end
+
+"Default to `Singlehooting()`, or `model.transcription` if `model` is a `NonLinModelDAE`."
+default_transcription_mhe(::SimModel) = MultipleShooting()
+default_transcription_mhe(model::NonLinModelDAE) = model.transcription
 
 "Default optimizer for MHE, depending on the model and the number of custom NL constraints."
 function default_optim_mhe(model::SimModel, nc)

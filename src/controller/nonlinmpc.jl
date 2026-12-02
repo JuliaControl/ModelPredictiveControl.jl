@@ -464,7 +464,11 @@ end
 
 default_estimator(model::SimModelODE; kwargs...) = UnscentedKalmanFilter(model; kwargs...)
 default_estimator(model::SimModelDAE; kwargs...) = MovingHorizonEstimator(model; kwargs...)
-default_estimator(model::LinModel; kwargs...) = SteadyKalmanFilter(model; kwargs...)
+default_estimator(model::LinModel; kwargs...)    = SteadyKalmanFilter(model; kwargs...)
+
+"Default to `MultipleShooting()`, or `model.transcription` if `model` is a `NonLinModelDAE`."
+default_transcription(::SimModel) = MultipleShooting()
+default_transcription(model::NonLinModelDAE) = model.transcription
 
 """
     validate_JE(NT, JE) -> nothing

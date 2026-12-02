@@ -399,6 +399,8 @@ end
 "Get length of the `k̄` vector with all the solver intermediate steps or all the collocation pts."
 get_nk̄(model::SimModel, ::ShootingMethod) = model.nk̄
 get_nk̄(model::SimModel, transcription::CollocationMethod) = model.nx*transcription.no
+get_nk̄(model::SimModelDAE) = model.nx*model.transcription.no
+get_nk̄(model::SimModelODE) = model.nk̄
 
 include("model/linmodel.jl")
 include("model/linearization.jl")
