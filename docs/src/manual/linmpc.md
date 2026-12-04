@@ -39,7 +39,7 @@ the following linear model accurately describes the plant dynamics:
 ```math
 \mathbf{G}(s) = \frac{\mathbf{y}(s)}{\mathbf{u}(s)} =
 \begin{bmatrix}
-    \frac{1.90}{18s + 1} & \frac{1.90}{18s + 1} \\[3pt]
+    \frac{19.0}{18s + 1} & \frac{19.0}{18s + 1} \\[3pt]
     \frac{-0.74}{8s + 1} & \frac{0.74}{8s + 1}
 \end{bmatrix}
 ```
@@ -53,7 +53,7 @@ line_counter = :continue
 
 ```@example 1
 using ModelPredictiveControl, ControlSystemsBase
-G = [ tf(1.90, [18, 1]) tf(1.90, [18, 1]);
+G = [ tf(19.0, [18, 1]) tf(19.0, [18, 1]);
       tf(-0.74,[8, 1])  tf(0.74, [8, 1]) ]
 Ts = 2.0
 model = setop!(LinModel(G, Ts), uop=[20, 20], yop=[50, 30])
