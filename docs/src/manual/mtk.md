@@ -333,7 +333,7 @@ He = 8; hessian = true
 σQ = [0.5e-3, 0.5e-3]; σR=[0.05]; σP_0 = [0.05, 0.05]; σQint_u=[0.15]; σPint_u_0=[0.075]
 mhe = MovingHorizonEstimator(model; nint_u, He, hessian, σQ, σR, σP_0, σQint_u, σPint_u_0)
 using JuMP; unset_time_limit_sec(mhe.optim)     # no wall time limit during optimization
-mhe = setconstraint!(mhe, x̂min=[0, 0, -Inf])
+mhe = setconstraint!(mhe, x̂min=[0, 0, -Inf], âmin=[1.0], âmax=[14.0])
 ```
 
 Using the MHE, we configure an NMPC to keep the pH within the desired range:

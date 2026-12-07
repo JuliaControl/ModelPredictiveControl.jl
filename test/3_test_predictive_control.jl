@@ -51,21 +51,23 @@
     mpc16 = LinMPC(model, Hc=[1,2,3,6,6,6], Hp=10, Cwt=Inf)
     @test mpc16.Hc == 4 # the last 2 elements of Hc are ignored
     @test size(mpc16.P̃u) == (10*mpc1.estim.model.nu, 4*mpc1.estim.model.nu)
-    Wy = ones(3, model.ny)
+    Wy = diagm([1.0; 1.0])
     mpc17 = LinMPC(model; Wy)
-    @test mpc17.con.W̄y ≈ ModelPredictiveControl.repeatdiag(Wy, mpc17.Hp+1)
-    @test mpc17.con.W̄u ≈ zeros(3*(mpc17.Hp+1), model.nu*(mpc17.Hp+1))
-    @test mpc17.con.W̄d ≈ zeros(3*(mpc17.Hp+1), model.nd*(mpc17.Hp+1))
-    @test mpc17.con.W̄r ≈ zeros(3*(mpc17.Hp+1), model.ny*(mpc17.Hp+1))
+    @test mpc17.con.A_Wmax[3:end, :] ≈ mpc17.con.A_Ymax
+    @test mpc17.con.A_Wmin[3:end, :] ≈ mpc17.con.A_Ymin
+    Wu = diagm([1.0; 1.0])
+    mpc18 = setconstraint!(LinMPC(model; Hc=[1,2,3,4], Wu), c_umin=[1, 1], c_umax=[1, 1])
+    @test mpc18.con.A_Wmax[begin:end-2, :] ≈ mpc18.con.A_Umax
+    @test mpc18.con.A_Wmin[begin:end-2, :] ≈ mpc18.con.A_Umin
     Wy = ones(2, model.ny)
     Wu = 2*ones(2, model.nu)
     Wd = 3*ones(2, model.nd)
     Wr = 0.5*ones(2, model.ny)
-    mpc18 = LinMPC(model; Wy, Wu, Wd, Wr)
-    @test mpc18.con.W̄y ≈ ModelPredictiveControl.repeatdiag(Wy, mpc18.Hp+1)
-    @test mpc18.con.W̄u ≈ ModelPredictiveControl.repeatdiag(Wu, mpc18.Hp+1)
-    @test mpc18.con.W̄d ≈ ModelPredictiveControl.repeatdiag(Wd, mpc18.Hp+1)
-    @test mpc18.con.W̄r ≈ ModelPredictiveControl.repeatdiag(Wr, mpc18.Hp+1)
+    mpc19 = LinMPC(model; Wy, Wu, Wd, Wr)
+    @test mpc19.con.W̄y ≈ ModelPredictiveControl.repeatdiag(Wy, mpc19.Hp+1)
+    @test mpc19.con.W̄u ≈ ModelPredictiveControl.repeatdiag(Wu, mpc19.Hp+1)
+    @test mpc19.con.W̄d ≈ ModelPredictiveControl.repeatdiag(Wd, mpc19.Hp+1)
+    @test mpc19.con.W̄r ≈ ModelPredictiveControl.repeatdiag(Wr, mpc19.Hp+1)
 
     @test_logs(
         (:warn, 
@@ -567,6 +569,29 @@ end
     @test mpc.weights.M_Hp ≈ diagm(1:1000)
     @test mpc.weights.Ñ_Hc ≈ diagm([0.1;1e6])
     @test mpc.weights.L_Hp ≈ diagm(1.1:1000.1)
+
+    mpc_con = setconstraint!(LinMPC(estim, Hc=[1,2,3,4], Wy=diagm([1.0])), 
+        c_ymin=[1], c_ymax=[1],
+        c_umin=[1], c_umax=[1], 
+        c_Δumin=[1], c_Δumax=[1],
+        c_wmin=[1], c_wmax=[1],
+        c_x̂min=[1, 1], c_x̂max=[1, 1]
+    )
+    @test mpc_con.con.A ≈ [
+        mpc_con.con.A_Umin; mpc_con.con.A_Umax;
+        mpc_con.con.A_ΔUmin; mpc_con.con.A_ΔUmax;
+        mpc_con.con.A_Ymin; mpc_con.con.A_Ymax;
+        mpc_con.con.A_Wmin; mpc_con.con.A_Wmax;
+        mpc_con.con.A_x̂min; mpc_con.con.A_x̂max;
+    ]
+    setmodel!(mpc_con, LinModel(tf(10, [2, 1]), 3))
+    @test mpc_con.con.A ≈ [
+        mpc_con.con.A_Umin; mpc_con.con.A_Umax;
+        mpc_con.con.A_ΔUmin; mpc_con.con.A_ΔUmax;
+        mpc_con.con.A_Ymin; mpc_con.con.A_Ymax;
+        mpc_con.con.A_Wmin; mpc_con.con.A_Wmax;
+        mpc_con.con.A_x̂min; mpc_con.con.A_x̂max;
+    ]
 
     estim2 = KalmanFilter(LinModel(tf(5, [2, 1]), 3))
     mpc_ms = LinMPC(estim2, Nwt=[0], Hp=1000, Hc=1, transcription=MultipleShooting())
