@@ -51,21 +51,23 @@
     mpc16 = LinMPC(model, Hc=[1,2,3,6,6,6], Hp=10, Cwt=Inf)
     @test mpc16.Hc == 4 # the last 2 elements of Hc are ignored
     @test size(mpc16.P̃u) == (10*mpc1.estim.model.nu, 4*mpc1.estim.model.nu)
-    Wy = ones(3, model.ny)
+    Wy = diagm([1.0; 1.0])
     mpc17 = LinMPC(model; Wy)
-    @test mpc17.con.W̄y ≈ ModelPredictiveControl.repeatdiag(Wy, mpc17.Hp+1)
-    @test mpc17.con.W̄u ≈ zeros(3*(mpc17.Hp+1), model.nu*(mpc17.Hp+1))
-    @test mpc17.con.W̄d ≈ zeros(3*(mpc17.Hp+1), model.nd*(mpc17.Hp+1))
-    @test mpc17.con.W̄r ≈ zeros(3*(mpc17.Hp+1), model.ny*(mpc17.Hp+1))
+    @test mpc17.con.A_Wmax[3:end, :] ≈ mpc17.con.A_Ymax
+    @test mpc17.con.A_Wmin[3:end, :] ≈ mpc17.con.A_Ymin
+    Wu = diagm([1.0; 1.0])
+    mpc18 = setconstraint!(LinMPC(model; Hc=[1,2,3,4], Wu), c_umin=[1, 1], c_umax=[1, 1])
+    @test mpc18.con.A_Wmax[begin:end-2, :] ≈ mpc18.con.A_Umax
+    @test mpc18.con.A_Wmin[begin:end-2, :] ≈ mpc18.con.A_Umin
     Wy = ones(2, model.ny)
     Wu = 2*ones(2, model.nu)
     Wd = 3*ones(2, model.nd)
     Wr = 0.5*ones(2, model.ny)
-    mpc18 = LinMPC(model; Wy, Wu, Wd, Wr)
-    @test mpc18.con.W̄y ≈ ModelPredictiveControl.repeatdiag(Wy, mpc18.Hp+1)
-    @test mpc18.con.W̄u ≈ ModelPredictiveControl.repeatdiag(Wu, mpc18.Hp+1)
-    @test mpc18.con.W̄d ≈ ModelPredictiveControl.repeatdiag(Wd, mpc18.Hp+1)
-    @test mpc18.con.W̄r ≈ ModelPredictiveControl.repeatdiag(Wr, mpc18.Hp+1)
+    mpc19 = LinMPC(model; Wy, Wu, Wd, Wr)
+    @test mpc19.con.W̄y ≈ ModelPredictiveControl.repeatdiag(Wy, mpc19.Hp+1)
+    @test mpc19.con.W̄u ≈ ModelPredictiveControl.repeatdiag(Wu, mpc19.Hp+1)
+    @test mpc19.con.W̄d ≈ ModelPredictiveControl.repeatdiag(Wd, mpc19.Hp+1)
+    @test mpc19.con.W̄r ≈ ModelPredictiveControl.repeatdiag(Wr, mpc19.Hp+1)
 
     @test_logs(
         (:warn, 
