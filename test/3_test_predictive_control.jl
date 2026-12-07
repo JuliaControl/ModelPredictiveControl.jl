@@ -570,6 +570,29 @@ end
     @test mpc.weights.Ñ_Hc ≈ diagm([0.1;1e6])
     @test mpc.weights.L_Hp ≈ diagm(1.1:1000.1)
 
+    mpc_con = setconstraint!(LinMPC(estim, Hc=[1,2,3,4], Wy=diagm([1.0])), 
+        c_ymin=[1], c_ymax=[1],
+        c_umin=[1], c_umax=[1], 
+        c_Δumin=[1], c_Δumax=[1],
+        c_wmin=[1], c_wmax=[1],
+        c_x̂min=[1, 1], c_x̂max=[1, 1]
+    )
+    @test mpc_con.con.A ≈ [
+        mpc_con.con.A_Umin; mpc_con.con.A_Umax;
+        mpc_con.con.A_ΔUmin; mpc_con.con.A_ΔUmax;
+        mpc_con.con.A_Ymin; mpc_con.con.A_Ymax;
+        mpc_con.con.A_Wmin; mpc_con.con.A_Wmax;
+        mpc_con.con.A_x̂min; mpc_con.con.A_x̂max;
+    ]
+    setmodel!(mpc_con, LinModel(tf(10, [2, 1]), 3))
+    @test mpc_con.con.A ≈ [
+        mpc_con.con.A_Umin; mpc_con.con.A_Umax;
+        mpc_con.con.A_ΔUmin; mpc_con.con.A_ΔUmax;
+        mpc_con.con.A_Ymin; mpc_con.con.A_Ymax;
+        mpc_con.con.A_Wmin; mpc_con.con.A_Wmax;
+        mpc_con.con.A_x̂min; mpc_con.con.A_x̂max;
+    ]
+
     estim2 = KalmanFilter(LinModel(tf(5, [2, 1]), 3))
     mpc_ms = LinMPC(estim2, Nwt=[0], Hp=1000, Hc=1, transcription=MultipleShooting())
     r = [15]
