@@ -737,11 +737,11 @@ function setmodel_controller!(mpc::PredictiveController, uop_old, x̂op_old)
     con.A_x̂min .= A_x̂min
     con.A_x̂max .= A_x̂max
     con.A .= [
-        con.A_Umin; con.A_Umax 
-        con.A_ΔUmin; con.A_ΔUmax 
-        con.A_Ymin; con.A_Ymax 
+        con.A_Umin; con.A_Umax;
+        con.A_ΔUmin; con.A_ΔUmax;
+        con.A_Ymin; con.A_Ymax;
         con.A_Wmin; con.A_Wmax;
-        con.A_x̂min; con.A_x̂max
+        con.A_x̂min; con.A_x̂max;
     ]
     # --- linear equality constraints ---
     con.Aeq .= Aeq
