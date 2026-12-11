@@ -357,6 +357,12 @@ int daqp_remove_blocking(DAQPWorkspace *work){
     // Blocking beyond dual_tol, or beyond zero_tol for a singular direction (which
     // is not a multiplier, but scaled to 1 for the constraint that made it singular)
     const c_float tol = singular ? work->settings->zero_tol : work->settings->dual_tol;
+    // A free slack regularizes its row, so an exact singular direction has no component on it:
+    // if the free slacks only carry rounding in the direction, they cannot block it
+    const c_float soft_curv = singular ? daqp_soft_curvature(work) : 0;
+    if(singular && soft_curv == 0)
+        for(i = 0; i <= work->sing_ind; i++)
+            if(DAQP_IS_SOFT(work->WS[i]) && DAQP_IS_SLACK_FREE(work->WS[i])) work->lam_star[i] = 0;
 
     for(i = 0; i < work->n_active; i++){
         ind = work->WS[i];
@@ -400,14 +406,11 @@ int daqp_remove_blocking(DAQPWorkspace *work){
         }
     }
     if(rm_ind == DAQP_EMPTY_IND){
-        if(singular){
-            const c_float c = daqp_soft_curvature(work);
-            if(c > 0){ // Blocked by the slacks
-                if(work->D[work->sing_ind] < c) work->D[work->sing_ind] = c;
-                if(work->reuse_ind > work->sing_ind) work->reuse_ind = work->sing_ind;
-                work->sing_ind = DAQP_EMPTY_IND;
-                return 1;
-            }
+        if(soft_curv > 0){ // Blocked by the slacks (only when singular)
+            if(work->D[work->sing_ind] < soft_curv) work->D[work->sing_ind] = soft_curv;
+            if(work->reuse_ind > work->sing_ind) work->reuse_ind = work->sing_ind;
+            work->sing_ind = DAQP_EMPTY_IND;
+            return 1;
         }
         return 0; // Either dual feasible or primal infeasible
     }
@@ -810,13 +813,14 @@ void daqp_sub_working_set_rows(DAQPWorkspace *work, const c_float* dlam, c_float
 // still decreases substantially in the refinement, the working set is singular.
 // (c is stored in the new row of L, and the residual r in zldl)
 // Only a singular verdict changes the factorization: otherwise the original row of L and pivot
-// are kept (the row is saved in the unused next row of L, which exists since n_active < n)
+// are kept (the row is saved in the unused next row of L, which exists if n_active < n; else the
+// working set is singular and the refined row is always kept)
 void daqp_refine_pivot(DAQPWorkspace *work, const int add_ind, const int L_start){
     int i, j, disp, it;
     const int k = work->n_active, n = work->n;
     c_float *c = work->L+L_start, *l = c+k+1, *r = work->zldl, rr[2];
     work->reuse_ind = 0; // xldl and zldl are used as scratch
-    for(i = 0; i < k; i++) l[i] = c[i];
+    if(k < n) for(i = 0; i < k; i++) l[i] = c[i];
     daqp_solve_Lt(work->L, c, k); // c = L'\l
     for(it = 0; it < 2; it++){
         for(j = 0; j < n; j++) r[j] = 0; // r = m - M_W'c
@@ -834,7 +838,7 @@ void daqp_refine_pivot(DAQPWorkspace *work, const int add_ind, const int L_start
         daqp_solve_working_set(work);
         for(i = 0; i < k; i++) c[i] -= work->xldl[i];
     }
-    if(rr[1] >= DAQP_PIVOT_REFINE_DECREASE*rr[0]){ // Nonsingular: keep the original row
+    if(k < n && rr[1] >= DAQP_PIVOT_REFINE_DECREASE*rr[0]){ // Nonsingular: keep the original row
         for(i = 0; i < k; i++) c[i] = l[i];
         return;
     }
