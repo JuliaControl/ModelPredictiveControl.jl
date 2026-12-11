@@ -365,7 +365,7 @@ function linconstraint_custom_outputs!(mpc::PredictiveController, model::LinMode
     return nothing
 end
 "Do nothing for other model types."
-linconstraint_custom_outputs!(::PredictiveController, ::SimModelODE) = nothing
+linconstraint_custom_outputs!(::PredictiveController, ::SimModel) = nothing
 
 """
     extended_vectors!(Ue, Ŷe, mpc::PredictiveController, U0, Ŷ0) -> Ue, Ŷe
