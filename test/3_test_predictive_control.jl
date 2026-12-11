@@ -1256,7 +1256,7 @@ end
     dae = NonLinModelDAE(fq!, h!, 1000.0, 1, 1, 1, 1, 1; p, xs_0, as_0)
 
     transcription = TrapezoidalCollocation(f_threads=true, h_threads=false)
-    nmpc = NonLinMPC(dae; Hp=100, Hc=1, He=2, Nwt=[0.0], transcription)
+    nmpc = NonLinMPC(dae; Hp=100, Hc=1, He=2, Nwt=[0.0], Wu=zeros(2, 1), transcription) # Wu for coverage
     preparestate!(nmpc, [0.0], [0.0])
     u = moveinput!(nmpc, [Kp], [0.0])
     @test u ≈ [1.0] atol=5e-2
