@@ -142,6 +142,123 @@ function linearize(model::SimModelODE{NT}; kwargs...) where NT<:Real
     return linearize!(linmodel, model; kwargs...)
 end
 
+function linearize_dae(
+    model;
+    x=(model.buffer.x .= model.x0 .+ model.xop),
+    u=model.uop,
+    d=model.dop
+)
+    nx, na, nu, nd, ny = model.nx, model.na, model.nu, model.nd, model.ny
+    NT = eltype(model.x0)
+    x0 = x .- model.xop
+    u0 = u .- model.uop
+    d0 = d .- model.dop
+
+    if na > 0
+        model.x0_optim .= x0
+        model.u0_optim .= u0
+        model.d0_optim .= d0
+        a0var = model.optim_output[:a0var]
+        a0 = solve!(model, model.optim_output, a0var, model.a0)
+        model.a0 .= a0
+    else
+        a0 = model.buffer.a
+    end
+
+    z = vcat(x0, a0, u0, d0)
+    ix = 1:nx
+    ia = (nx + 1):(nx + na)
+    iu = (nx + na + 1):(nx + na + nu)
+    id = (nx + na + nu + 1):length(z)
+
+    function f_z!(out, z)
+        xz, az = z[ix], z[ia]
+        uz, dz = z[iu], z[id]
+        qtmp = similar(z, na)
+        model.fq!(out, qtmp, xz, az, uz, dz, model.p)
+        return nothing
+    end
+    function q_z!(out, z)
+        xz, az = z[ix], z[ia]
+        uz, dz = z[iu], z[id]
+        xdot = similar(z, nx)
+        model.fq!(xdot, out, xz, az, uz, dz, model.p)
+        return nothing
+    end
+    function h_z!(out, z)
+        model.h!(out, z[ix], z[ia], z[id], model.p)
+        return nothing
+    end
+
+    backend = model.jacobian
+    strict = Val(true)
+    fdot, qout, y = zeros(NT, nx), zeros(NT, na), zeros(NT, ny)
+    Jf = Matrix{NT}(undef, nx, length(z))
+    Jq = Matrix{NT}(undef, na, length(z))
+    Jh = Matrix{NT}(undef, ny, length(z))
+    f_prep = prepare_jacobian(f_z!, fdot, backend, z; strict)
+    h_prep = prepare_jacobian(h_z!, y, backend, z; strict)
+    jacobian!(f_z!, fdot, Jf, f_prep, backend, z)
+    jacobian!(h_z!, y, Jh, h_prep, backend, z)
+    if na > 0
+        q_prep = prepare_jacobian(q_z!, qout, backend, z; strict)
+        jacobian!(q_z!, qout, Jq, q_prep, backend, z)
+    end
+
+    A  = Matrix{NT}(undef, nx, nx)
+    Bu = Matrix{NT}(undef, nx, nu)
+    Bd = Matrix{NT}(undef, nx, nd)
+    C  = Matrix{NT}(undef, ny, nx)
+    Dd = Matrix{NT}(undef, ny, nd)
+    if na == 0
+        @views A  .= Jf[:, ix]
+        @views Bu .= Jf[:, iu]
+        @views Bd .= Jf[:, id]
+        @views C  .= Jh[:, ix]
+        @views Dd .= Jh[:, id]
+    else
+        qa = @view Jq[:, ia]
+        qx = @view Jq[:, ix]
+        qu = @view Jq[:, iu]
+        qd = @view Jq[:, id]
+        fa = @view Jf[:, ia]
+        ha = @view Jh[:, ia]
+        @views A  .= Jf[:, ix] .- fa * (qa \ qx)
+        @views Bu .= Jf[:, iu] .- fa * (qa \ qu)
+        @views Bd .= Jf[:, id] .- fa * (qa \ qd)
+        @views C  .= Jh[:, ix] .- ha * (qa \ qx)
+        @views Dd .= Jh[:, id] .- ha * (qa \ qd)
+    end
+
+    model.h!(y, x0, a0, d0, model.p)
+    y .+= model.yop
+    B = hcat(Bu, Bd, fdot)
+    D = hcat(zeros(NT, ny, nu), Dd, zeros(NT, ny, 1))
+    sys = ss(A, B, C, D)
+    i_u = vcat(collect(1:nu), nu + nd + 1)
+    i_d = collect((nu + 1):(nu + nd))
+    discretized = LinModel(sys, model.Ts; i_u, i_d, unit=model.unit)
+
+    linmodel = LinModel{NT}(
+        discretized.A,
+        discretized.Bu[:, 1:nu],
+        discretized.C,
+        discretized.Bd,
+        discretized.Dd,
+        model.Ts,
+        model.unit
+    )
+    linmodel.uop .= u
+    linmodel.dop .= d
+    linmodel.yop .= y
+    linmodel.fop .= discretized.Bu[:, nu + 1]
+    linmodel.uname .= model.uname
+    linmodel.xname .= model.xname
+    linmodel.yname .= model.yname
+    linmodel.dname .= model.dname
+    return linmodel
+end
+
 """
     linearize!(linmodel::LinModel, model::SimModelODE; <keyword arguments>) -> linmodel
 

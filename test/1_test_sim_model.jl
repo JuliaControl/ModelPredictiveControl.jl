@@ -602,3 +602,43 @@ end
     @test_throws DimensionMismatch evaloutput(dae, zeros(1))
 
 end
+
+@testitem "NonLinModelDAE linearization" setup=[SetupMPCtests] begin
+    using .SetupMPCtests, ControlSystemsBase
+    using DifferentiationInterface
+    import FiniteDiff
+
+    function fq!(xdot, q, x, a, u, d, p)
+        xdot .= -p .* x .+ a .+ u .+ 4 .* d
+        q .= a .- x.^2 .- 2 .* d
+        return nothing
+    end
+    h!(y, x, a, d, _) = (y .= 2 .* x .+ a .+ 3 .* d; nothing)
+
+    Ts, x, u, d = 0.1, [2.0], [3.0], [1.0]
+    dae = NonLinModelDAE(fq!, h!, Ts, 1, 1, 1, 1, 1; p=0.5)
+    linmodel = linearize(dae; x, u, d)
+    expected = LinModel(
+        ss([3.5], [1.0 6.0 12.0], [6.0], [0.0 5.0 0.0]),
+        Ts;
+        i_u=[1, 3],
+        i_d=[2]
+    )
+    @test linmodel.A ≈ expected.A
+    @test linmodel.Bu ≈ expected.Bu[:, 1:1]
+    @test linmodel.Bd ≈ expected.Bd
+    @test linmodel.C ≈ expected.C
+    @test linmodel.Dd ≈ expected.Dd
+    @test linmodel.fop ≈ expected.Bu[:, 2]
+    @test linmodel.uop ≈ u
+    @test linmodel.dop ≈ d
+    @test linmodel.yop ≈ [13.0]
+    @test LinModel(dae; x, u, d).A ≈ linmodel.A
+
+    dae_fd = NonLinModelDAE(fq!, h!, Ts, 1, 1, 1, 1, 1; p=0.5, jacobian=AutoFiniteDiff())
+    linmodel_fd = linearize(dae_fd; x, u, d)
+    @test linmodel_fd.A ≈ linmodel.A atol=1e-3
+    @test linmodel_fd.Bu ≈ linmodel.Bu atol=1e-3
+    @test linmodel_fd.Bd ≈ linmodel.Bd atol=1e-3
+    @test linmodel_fd.C ≈ linmodel.C atol=1e-3
+end

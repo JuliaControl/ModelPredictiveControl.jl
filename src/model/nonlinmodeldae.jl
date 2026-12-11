@@ -988,3 +988,26 @@ function Base.show(io::IO, model::NonLinModelDAE)
     println(io, "    ├$(lpad(nAeq, m)) linear equality constraints Aeq")
     print(io,   "    └$(lpad(neq, m)) nonlinear equality constraints geq")
 end
+
+@doc raw"""
+    linearize(model::NonLinModelDAE; x=model.x0+model.xop, u=model.uop, d=model.dop) -> linmodel
+
+Linearize a [`NonLinModelDAE`](@ref) at `x`, `u`, and `d`, and return a discretized
+[`LinModel`](@ref). The model's `jacobian` backend computes the derivatives.
+
+The algebraic equation is eliminated from the continuous-time linearization before
+discretization. If ``q_a`` is nonsingular, the reduced state and output matrices are
+computed using array solves, for example ``A = f_x - f_a(q_a \ q_x)``.
+The continuous derivative at the operating point is discretized as a constant ZOH input
+and stored as the discrete `fop` offset.
+"""
+function linearize(model::NonLinModelDAE{NT}; kwargs...) where NT<:Real
+    return linearize_dae(model; kwargs...)
+end
+
+"""
+    LinModel(model::NonLinModelDAE; kwargs...)
+
+Call [`linearize`](@ref) and return the resulting linear model.
+"""
+LinModel(model::NonLinModelDAE; kwargs...) = linearize(model; kwargs...)
