@@ -334,8 +334,8 @@ function linearize_core!(
     linmodel.Bd  .= sys_dis.B[:, (nu+1):(nu+nd)]
     linmodel.C   .= sys_dis.C
     linmodel.Dd  .= sys_dis.D[:, (nu+1):(nu+nd)]
-    linmodel.fop .= sys_dis.B[:, end]
-    linmodel.yop .= y
+    linmodel.fop .= x .+ sys_dis.B[:, end] .+ model.xop
+    linmodel.yop .= y .+ model.yop
     return nothing
 end
 
