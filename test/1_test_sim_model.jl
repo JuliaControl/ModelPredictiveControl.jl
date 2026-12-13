@@ -618,18 +618,13 @@ end
     Ts, x, u, d = 0.1, [2.0], [3.0], [1.0]
     dae = NonLinModelDAE(fq!, h!, Ts, 1, 1, 1, 1, 1; p=0.5)
     linmodel = linearize(dae; x, u, d)
-    expected = LinModel(
-        ss([3.5], [1.0 6.0 12.0], [6.0], [0.0 5.0 0.0]),
-        Ts;
-        i_u=[1, 3],
-        i_d=[2]
-    )
+    expected = c2d(ss([3.5], [1.0 6.0 12.0], [6.0], [0.0 5.0 0.0]), Ts, :zoh)
     @test linmodel.A ≈ expected.A
-    @test linmodel.Bu ≈ expected.Bu[:, 1:1]
-    @test linmodel.Bd ≈ expected.Bd
+    @test linmodel.Bu ≈ expected.B[:, 1:1]
+    @test linmodel.Bd ≈ expected.B[:, 2:2]
     @test linmodel.C ≈ expected.C
-    @test linmodel.Dd ≈ expected.Dd
-    @test linmodel.fop ≈ expected.Bu[:, 2]
+    @test linmodel.Dd ≈ expected.D[:, 2:2]
+    @test linmodel.fop ≈ x .+ expected.B[:, 3]
     @test linmodel.uop ≈ u
     @test linmodel.dop ≈ d
     @test linmodel.yop ≈ [13.0]
