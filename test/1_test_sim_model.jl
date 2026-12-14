@@ -41,7 +41,7 @@
     @test linmodel5.nd == 1
     @test linmodel5.ny == 2
     sysu_ss = c2d(sminreal(ss(sys)[:,1:2]), Ts, :zoh)
-    sysd_ss = c2d(sminreal(ss(sys)[:,3]),   Ts, :tustin)
+    sysd_ss = c2d(sminreal(ss(sys)[:,3]),   Ts, :foh)
     sys_ss = minreal([sysu_ss sysd_ss])
     @test linmodel5.A   ≈ sys_ss.A
     @test linmodel5.Bu  ≈ sys_ss.B[:,1:2]
