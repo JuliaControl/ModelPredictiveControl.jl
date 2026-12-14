@@ -450,7 +450,7 @@ end
     @test internalmodel5.Cs ≈ stoch_ym_ss.C
     @test internalmodel5.Ds ≈ stoch_ym_ss.D
 
-    stoch_ym_resample = c2d(d2c(ss(1,1,1,1,linmodel2.Ts), :tustin), 2linmodel2.Ts, :tustin)
+    stoch_ym_resample = c2d(d2c(ss(1,1,1,1,linmodel2.Ts), :foh), 2linmodel2.Ts, :foh)
     internalmodel6 = InternalModel(linmodel2, i_ym=[2], stoch_ym=stoch_ym_resample)
     @test internalmodel6.As ≈ internalmodel2.As
     @test internalmodel6.Bs ≈ internalmodel2.Bs
@@ -458,7 +458,7 @@ end
     @test internalmodel6.Ds ≈ internalmodel2.Ds
 
     stoch_ym_cont = ss(zeros(2,2), I(2), I(2), zeros(2,2))
-    stoch_ym_disc = c2d(stoch_ym_cont, linmodel2.Ts, :tustin)
+    stoch_ym_disc = c2d(stoch_ym_cont, linmodel2.Ts, :foh)
     internalmodel7 = InternalModel(linmodel2, stoch_ym=stoch_ym_cont)
     @test internalmodel7.As ≈ stoch_ym_disc.A
     @test internalmodel7.Bs ≈ stoch_ym_disc.B
