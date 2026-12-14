@@ -156,8 +156,9 @@ function plot_data(t_data, u_data, y_data, ry_data)
     plot!(p3, t_data,u_data[2,:],label="hot", linetype=:steppost, xlabel="time (s)")
     return plot(p1, p2, p3, layout=(3,1))
 end
-plot_data(t_data, u_data, y_data, ry_data)
-savefig("plot1_LinMPC.svg"); nothing # hide
+p = plot_data(t_data, u_data, y_data, ry_data)
+savefig(p, "plot1_LinMPC.svg"); nothing # hide
+display(p) # hide
 ```
 
 ![plot1_LinMPC](plot1_LinMPC.svg)
@@ -179,8 +180,9 @@ setstate!(model, zeros(model.nx))
 u, y = model.uop, model()
 initstate!(mpc2, u, y)
 u_data, y_data, ry_data = test_mpc(mpc2, model)
-plot_data(t_data, u_data, y_data, ry_data)
-savefig("plot2_LinMPC.svg"); nothing # hide
+p = plot_data(t_data, u_data, y_data, ry_data)
+savefig(p, "plot2_LinMPC.svg"); nothing # hide
+display(p) # hide
 ```
 
 ![plot2_LinMPC](plot2_LinMPC.svg)
@@ -215,8 +217,9 @@ setstate!(model, zeros(model.nx))
 u, y, d = model.uop, model(), mpc_mhe.estim.model.dop
 initstate!(mpc_mhe, u, y, d)
 u_data, y_data, ry_data = test_mpc(mpc_mhe, model)
-plot_data(t_data, u_data, y_data, ry_data)
-savefig("plot3_LinMPC.svg"); nothing # hide
+p = plot_data(t_data, u_data, y_data, ry_data)
+savefig(p, "plot3_LinMPC.svg"); nothing # hide
+display(p) # hide
 ```
 
 ![plot3_LinMPC](plot3_LinMPC.svg)
@@ -289,8 +292,9 @@ setstate!(model, zeros(model.nx))
 u, y, d = model.uop, model(), mpc_d.estim.model.dop
 initstate!(mpc_d, u, y, d)
 u_data, y_data, ry_data = test_mpc_d(mpc_d, model)
-plot_data(t_data, u_data, y_data, ry_data)
-savefig("plot4_LinMPC.svg"); nothing # hide
+p = plot_data(t_data, u_data, y_data, ry_data)
+savefig(p, "plot4_LinMPC.svg"); nothing # hide
+display(p) # hide
 ```
 
 ![plot4_LinMPC](plot4_LinMPC.svg)
@@ -344,8 +348,9 @@ end
 setstate!(model, zeros(model.nx))
 LinearMPC.set_state!(c_mpc_d, zeros(c_mpc_d.model.nx))
 u_data, y_data, ry_data = test_c_mpc_d(c_mpc_d, model)
-plot_data(t_data, u_data, y_data, ry_data)
-savefig("plot5_LinMPC.svg"); nothing # hide
+p = plot_data(t_data, u_data, y_data, ry_data)
+savefig(p, "plot5_LinMPC.svg"); nothing # hide
+display(p) # hide
 ```
 
 ![plot5_LinMPC](plot5_LinMPC.svg)
