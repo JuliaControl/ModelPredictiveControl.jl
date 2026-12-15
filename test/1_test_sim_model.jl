@@ -36,7 +36,7 @@
 
     linmodel5 = LinModel(sys,Ts,i_d=[3])
     setop!(linmodel5, uop=[10,50], yop=[50,30], dop=[20])
-    @test linmodel5.nx == 4
+    @test linmodel5.nx == 2
     @test linmodel5.nu == 2
     @test linmodel5.nd == 1
     @test linmodel5.ny == 2
@@ -87,12 +87,12 @@
         u=["u_c", "u_h"], 
         y=["y_L", "y_T"], 
         d=["u_l"],
-        x=["X_1", "X_2", "X_3", "X_4"]
+        x=["x_1", "x_2"]
     )
     @test all(linmodel13.uname .== ["u_c", "u_h"])
     @test all(linmodel13.yname .== ["y_L", "y_T"])
     @test all(linmodel13.dname .== ["u_l"])
-    @test all(linmodel13.xname .== ["X_1", "X_2", "X_3", "X_4"])
+    @test all(linmodel13.xname .== ["x_1", "x_2"])
 
     @test_throws ErrorException LinModel(sys)
     @test_throws ErrorException LinModel(sys,-Ts)
@@ -131,7 +131,7 @@ end
 @testitem "LinModel linearization" setup=[SetupMPCtests] begin
     using .SetupMPCtests
     linmodel1 = LinModel(sys, Ts, i_d=[3])
-    linmodel2 = linearize(linmodel1, x=[1,2,3,4], u=[5,6], d=[7])
+    linmodel2 = linearize(linmodel1, x=[1,2], u=[5,6], d=[7])
     @test linmodel2.A ≈ linmodel1.A
     @test linmodel2.Bu ≈ linmodel1.Bu
     @test linmodel2.Bd ≈ linmodel1.Bd
@@ -181,19 +181,19 @@ end
     linmodel2 = LinModel(sys,Ts,i_d=[3])
     f2(x,u,d,model) = model.A*x + model.Bu*u + model.Bd*d
     h2(x,d,model)   = model.C*x + model.Dd*d
-    nonlinmodel2 = NonLinModel(f2,h2,Ts,2,4,2,1,solver=nothing,p=linmodel2)
+    nonlinmodel2 = NonLinModel(f2,h2,Ts,2,2,2,1,solver=nothing,p=linmodel2)
 
-    @test nonlinmodel2.nx == 4
+    @test nonlinmodel2.nx == 2
     @test nonlinmodel2.nu == 2
     @test nonlinmodel2.nd == 1
     @test nonlinmodel2.ny == 2
     ẋ, y = nonlinmodel2.buffer.x, nonlinmodel2.buffer.y
-    nonlinmodel2.f!(ẋ,[0,0,0,0],[0,0],[0],nonlinmodel2.p)
-    @test ẋ ≈ zeros(4,)
-    nonlinmodel2.h!(y,[0,0,0,0],[0],nonlinmodel2.p)
+    nonlinmodel2.f!(ẋ,[0,0],[0,0],[0],nonlinmodel2.p)
+    @test ẋ ≈ zeros(2,)
+    nonlinmodel2.h!(y,[0,0],[0],nonlinmodel2.p)
     @test y ≈ zeros(2,)
 
-    nonlinmodel3 = NonLinModel{Float32}(f2,h2,Ts,2,4,2,1,solver=nothing)
+    nonlinmodel3 = NonLinModel{Float32}(f2,h2,Ts,2,2,2,1,solver=nothing)
     @test isa(nonlinmodel3, NonLinModel{Float32})
 
     function f1!(xnext, x, u, d, model)
@@ -207,11 +207,11 @@ end
         mul!(y, model.Dd, d, 1, 1)
         return nothing
     end
-    nonlinmodel4 = NonLinModel(f1!, h1!, Ts, 2, 4, 2, 1, solver=nothing, p=linmodel2)
+    nonlinmodel4 = NonLinModel(f1!, h1!, Ts, 2, 2, 2, 1, solver=nothing, p=linmodel2)
     ẋ, y = nonlinmodel4.buffer.x, nonlinmodel4.buffer.y
-    nonlinmodel4.f!(ẋ,[0,0,0,0],[0,0],[0],nonlinmodel4.p)
-    @test ẋ ≈ zeros(4)
-    nonlinmodel4.h!(y,[0,0,0,0],[0],nonlinmodel4.p)
+    nonlinmodel4.f!(ẋ,[0,0],[0,0],[0],nonlinmodel4.p)
+    @test ẋ ≈ zeros(2)
+    nonlinmodel4.h!(y,[0,0],[0],nonlinmodel4.p)
     @test y ≈ zeros(2)
 
     A  = [0 0.5; -0.2 -0.1]

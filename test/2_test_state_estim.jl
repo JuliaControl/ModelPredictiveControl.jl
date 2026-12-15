@@ -421,30 +421,30 @@ end
     @test internalmodel2.nym == 1
     @test internalmodel2.nyu == 1
     @test internalmodel2.nxs == 1
-    @test internalmodel2.nx̂ == 4
+    @test internalmodel2.nx̂ == 2
 
     f(x,u,d,model) = model.A*x + model.Bu*u + model.Bd*d
     h(x,d,model)   = model.C*x + model.Dd*d
-    nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 2, solver=nothing, p=linmodel2)
+    nonlinmodel = NonLinModel(f, h, Ts, 2, 2, 2, 2, solver=nothing, p=linmodel2)
     internalmodel3 = InternalModel(nonlinmodel)
     @test internalmodel3.nym == 2
     @test internalmodel3.nyu == 0
     @test internalmodel3.nxs == 2
-    @test internalmodel3.nx̂  == 4
+    @test internalmodel3.nx̂  == 2
 
     stoch_ym_tf = tf([1, -0.3],[1, -0.5],Ts)*tf([1,0],[1,-1],Ts).*I(2)
     internalmodel4 = InternalModel(linmodel2,stoch_ym=stoch_ym_tf)
     @test internalmodel4.nym == 2
     @test internalmodel4.nyu == 0
     @test internalmodel4.nxs == 4
-    @test internalmodel4.nx̂ == 4
+    @test internalmodel4.nx̂ == 2
 
     stoch_ym_ss=minreal(ss(stoch_ym_tf))
     internalmodel5 = InternalModel(linmodel2,stoch_ym=stoch_ym_ss)
     @test internalmodel5.nym == 2
     @test internalmodel5.nyu == 0
     @test internalmodel5.nxs == 4
-    @test internalmodel5.nx̂ == 4
+    @test internalmodel5.nx̂ == 2
     @test internalmodel5.As ≈ stoch_ym_ss.A
     @test internalmodel5.Bs ≈ stoch_ym_ss.B
     @test internalmodel5.Cs ≈ stoch_ym_ss.C
