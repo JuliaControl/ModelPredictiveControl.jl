@@ -13,7 +13,7 @@
     @test kalmanfilter2.nym == 1
     @test kalmanfilter2.nyu == 1
     @test kalmanfilter2.nxs == 1
-    @test kalmanfilter2.nx̂ == 5
+    @test kalmanfilter2.nx̂ == 3
     @test kalmanfilter2.nint_ym == [1]
 
     kalmanfilter3 = SteadyKalmanFilter(linmodel, nint_ym=0)
@@ -25,9 +25,9 @@
     @test kalmanfilter4.nxs == 4
     @test kalmanfilter4.nx̂ == 6
 
-    skalmanfilter5 = SteadyKalmanFilter(linmodel2, σQ=[1,2,3,4], σQint_ym=[5, 6],  σR=[7, 8])
-    @test skalmanfilter5.cov.Q̂ ≈ Hermitian(diagm(Float64[1, 4, 9 ,16, 25, 36]))
-    @test skalmanfilter5.cov.R̂ ≈ Hermitian(diagm(Float64[49, 64]))
+    skalmanfilter5 = SteadyKalmanFilter(linmodel2, σQ=[1,2], σQint_ym=[3, 4],  σR=[5, 6])
+    @test skalmanfilter5.cov.Q̂ ≈ Hermitian(diagm(Float64[1, 4, 9 ,16]))
+    @test skalmanfilter5.cov.R̂ ≈ Hermitian(diagm(Float64[25, 36]))
 
     linmodel3 = LinModel(append(tf(1,[1, 0]),tf(1,[10, 1]),tf(1,[-1, 1])), 0.1)
     skalmanfilter6 = SteadyKalmanFilter(linmodel3)
@@ -171,7 +171,7 @@ end
     @test kalmanfilter2.nym == 1
     @test kalmanfilter2.nyu == 1
     @test kalmanfilter2.nxs == 1
-    @test kalmanfilter2.nx̂ == 5
+    @test kalmanfilter2.nx̂ == 3
 
     kalmanfilter3 = KalmanFilter(linmodel, nint_ym=0)
     @test kalmanfilter3.nxs == 0
@@ -181,13 +181,13 @@ end
     @test kalmanfilter4.nxs == 4
     @test kalmanfilter4.nx̂ == 6
 
-    kalmanfilter5 = KalmanFilter(linmodel2, σQ=[1,2,3,4], σQint_ym=[5, 6],  σR=[7, 8])
-    @test kalmanfilter5.cov.Q̂ ≈ Hermitian(diagm(Float64[1, 4, 9 ,16, 25, 36]))
-    @test kalmanfilter5.cov.R̂ ≈ Hermitian(diagm(Float64[49, 64]))
+    kalmanfilter5 = KalmanFilter(linmodel2, σQ=[1,2], σQint_ym=[3, 4],  σR=[5, 6])
+    @test kalmanfilter5.cov.Q̂ ≈ Hermitian(diagm(Float64[1, 4, 9 ,16]))
+    @test kalmanfilter5.cov.R̂ ≈ Hermitian(diagm(Float64[25, 36]))
 
-    kalmanfilter6 = KalmanFilter(linmodel2, σP_0=[1,2,3,4], σPint_ym_0=[5,6])
-    @test kalmanfilter6.cov.P̂_0 ≈ Hermitian(diagm(Float64[1, 4, 9 ,16, 25, 36]))
-    @test kalmanfilter6.cov.P̂  ≈ Hermitian(diagm(Float64[1, 4, 9 ,16, 25, 36]))
+    kalmanfilter6 = KalmanFilter(linmodel2, σP_0=[1,2], σPint_ym_0=[3,4])
+    @test kalmanfilter6.cov.P̂_0 ≈ Hermitian(diagm(Float64[1, 4, 9 ,16]))
+    @test kalmanfilter6.cov.P̂  ≈ Hermitian(diagm(Float64[1, 4, 9 ,16]))
     @test kalmanfilter6.cov.P̂_0 !== kalmanfilter6.cov.P̂
 
     kalmanfilter7 = KalmanFilter(linmodel, nint_u=[1,1])
@@ -311,7 +311,7 @@ end
     @test lo2.nym == 1
     @test lo2.nyu == 1
     @test lo2.nxs == 1
-    @test lo2.nx̂ == 5
+    @test lo2.nx̂ == 3
 
     lo3 = Luenberger(linmodel, nint_ym=0)
     @test lo3.nxs == 0
@@ -608,7 +608,7 @@ end
     @test ukf1.nym == 2
     @test ukf1.nyu == 0
     @test ukf1.nxs == 2
-    @test ukf1.nx̂ == 6
+    @test ukf1.nx̂ == 4
 
     ukf2 = UnscentedKalmanFilter(nonlinmodel)
     @test ukf2.nym == 2
@@ -769,48 +769,48 @@ end
     linmodel = LinModel(sys,Ts,i_d=[3])
     f(x,u,d,model) = model.A*x + model.Bu*u + model.Bd*d
     h(x,d,model)   = model.C*x + model.Du*d
-    nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 1, solver=nothing, p=linmodel)
+    nonlinmodel = NonLinModel(f, h, Ts, 2, 2, 2, 1, solver=nothing, p=linmodel)
 
     ekf1 = ExtendedKalmanFilter(linmodel)
     @test ekf1.nym == 2
     @test ekf1.nyu == 0
     @test ekf1.nxs == 2
-    @test ekf1.nx̂ == 6
+    @test ekf1.nx̂ == 4
 
     ekf2 = ExtendedKalmanFilter(nonlinmodel)
     @test ekf2.nym == 2
     @test ekf2.nyu == 0
     @test ekf2.nxs == 2
-    @test ekf2.nx̂ == 6
+    @test ekf2.nx̂ == 4
 
     ekf3 = ExtendedKalmanFilter(nonlinmodel, i_ym=[2])
     @test ekf3.nym == 1
     @test ekf3.nyu == 1
     @test ekf3.nxs == 1
-    @test ekf3.nx̂ == 5
+    @test ekf3.nx̂ == 3
 
-    ekf4 = ExtendedKalmanFilter(nonlinmodel, σQ=[1,2,3,4], σQint_ym=[5, 6],  σR=[7, 8])
-    @test ekf4.cov.Q̂ ≈ Hermitian(diagm(Float64[1, 4, 9 ,16, 25, 36]))
-    @test ekf4.cov.R̂ ≈ Hermitian(diagm(Float64[49, 64]))
+    ekf4 = ExtendedKalmanFilter(nonlinmodel, σQ=[1,2], σQint_ym=[3,4],  σR=[5,6])
+    @test ekf4.cov.Q̂ ≈ Hermitian(diagm(Float64[1, 4, 9 ,16]))
+    @test ekf4.cov.R̂ ≈ Hermitian(diagm(Float64[25, 36]))
     
     ekf5 = ExtendedKalmanFilter(nonlinmodel, nint_ym=[2,2])
     @test ekf5.nxs == 4
-    @test ekf5.nx̂ == 8
+    @test ekf5.nx̂ == 6
 
-    ekf6 = ExtendedKalmanFilter(nonlinmodel, σP_0=[1,2,3,4], σPint_ym_0=[5,6])
-    @test ekf6.cov.P̂_0 ≈ Hermitian(diagm(Float64[1, 4, 9 ,16, 25, 36]))
-    @test ekf6.cov.P̂  ≈ Hermitian(diagm(Float64[1, 4, 9 ,16, 25, 36]))
+    ekf6 = ExtendedKalmanFilter(nonlinmodel, σP_0=[1,2], σPint_ym_0=[3,4])
+    @test ekf6.cov.P̂_0 ≈ Hermitian(diagm(Float64[1, 4, 9, 16]))
+    @test ekf6.cov.P̂  ≈ Hermitian(diagm(Float64[1, 4, 9, 16]))
     @test ekf6.cov.P̂_0 !== ekf6.cov.P̂
 
     ekf7 = ExtendedKalmanFilter(nonlinmodel, nint_u=[1,1], nint_ym=[0,0])
     @test ekf7.nxs == 2
-    @test ekf7.nx̂  == 6
+    @test ekf7.nx̂  == 4
     @test ekf7.nint_u  == [1, 1]
     @test ekf7.nint_ym == [0, 0]
 
-    ekf8 = ExtendedKalmanFilter(nonlinmodel, 1:2, 0, [1, 1], I(6), I(6), I(2))
-    @test ekf8.cov.P̂_0 ≈ I(6)
-    @test ekf8.cov.Q̂ ≈ I(6)
+    ekf8 = ExtendedKalmanFilter(nonlinmodel, 1:2, 0, [1, 1], I(4), I(4), I(2))
+    @test ekf8.cov.P̂_0 ≈ I(4)
+    @test ekf8.cov.Q̂ ≈ I(4)
     @test ekf8.cov.R̂ ≈ I(2)
 
     ekf9 = ExtendedKalmanFilter(nonlinmodel, jacobian=AutoFiniteDiff())
@@ -944,7 +944,7 @@ end
     @test mhe1.nym == 2
     @test mhe1.nyu == 0
     @test mhe1.nxs == 2
-    @test mhe1.nx̂ == 6
+    @test mhe1.nx̂ == 4
     @test size(mhe1.Ẽ, 2) == 6*mhe1.nx̂
     @test all(isfinite, mhe1.U0[1:2])
     @test all(isnan,    mhe1.Y0m[1:2])
@@ -956,31 +956,31 @@ end
     @test mhe3.nym == 1
     @test mhe3.nyu == 1
     @test mhe3.nxs == 1
-    @test mhe3.nx̂ == 5
+    @test mhe3.nx̂ == 3
 
-    mhe4 = MovingHorizonEstimator(linmodel, He=5, σQ=[1,2,3,4], σQint_ym=[5, 6], σR=[7, 8])
-    @test mhe4.cov.Q̂ ≈ Hermitian(diagm(Float64[1, 4, 9 ,16, 25, 36]))
-    @test mhe4.cov.R̂ ≈ Hermitian(diagm(Float64[49, 64]))
+    mhe4 = MovingHorizonEstimator(linmodel, He=5, σQ=[1,2], σQint_ym=[3,4], σR=[5,6])
+    @test mhe4.cov.Q̂ ≈ Hermitian(diagm(Float64[1, 4, 9 ,16]))
+    @test mhe4.cov.R̂ ≈ Hermitian(diagm(Float64[25, 36]))
     
     mhe5 = MovingHorizonEstimator(linmodel, He=5, nint_ym=[2,2])
     @test mhe5.nxs == 4
-    @test mhe5.nx̂ == 8
+    @test mhe5.nx̂ == 6
 
-    mhe6 = MovingHorizonEstimator(linmodel, He=5, σP_0=[1,2,3,4], σPint_ym_0=[5,6])
-    @test mhe6.cov.P̂_0       ≈ Hermitian(diagm(Float64[1, 4, 9 ,16, 25, 36]))
-    @test mhe6.P̂arr_old ≈ Hermitian(diagm(Float64[1, 4, 9 ,16, 25, 36]))
+    mhe6 = MovingHorizonEstimator(linmodel, He=5, σP_0=[1,2], σPint_ym_0=[3,4])
+    @test mhe6.cov.P̂_0       ≈ Hermitian(diagm(Float64[1, 4, 9, 16]))
+    @test mhe6.P̂arr_old ≈ Hermitian(diagm(Float64[1, 4, 9, 16]))
     @test mhe6.cov.P̂_0 !== mhe6.P̂arr_old
 
     mhe7 = MovingHorizonEstimator(linmodel, He=10)
     @test mhe7.He == 10
-    @test length(mhe7.X̂0_old)  == mhe7.He*6
+    @test length(mhe7.X̂0_old)  == mhe7.He*4
     @test length(mhe7.Y0m) == mhe7.He*2
     @test length(mhe7.U0)  == mhe7.He*2
     @test length(mhe7.D0)  == (mhe7.He+mhe7.direct)*1
 
     mhe8 = MovingHorizonEstimator(linmodel, He=5, nint_u=[1, 1], nint_ym=[0, 0])
     @test mhe8.nxs == 2
-    @test mhe8.nx̂  == 6
+    @test mhe8.nx̂  == 4
     @test mhe8.nint_u  == [1, 1]
     @test mhe8.nint_ym == [0, 0]
 
@@ -1001,12 +1001,12 @@ end
     @test isa(mhe13, MovingHorizonEstimator{Float32})   
     
     covestim = SteadyKalmanFilter(linmodel)
-    σP_0 = 1:4
-    σPint_ym_0 = 5:6
+    σP_0 = 1:2
+    σPint_ym_0 = 3:4
     mhe14 = MovingHorizonEstimator(linmodel; He=1, σP_0, σPint_ym_0, covestim)
-    @test mhe14.cov.invP̄ ≈ inv(diagm((1:6).^2))
+    @test mhe14.cov.invP̄ ≈ inv(diagm((1:4).^2))
     preparestate!(mhe14, linmodel.yop, linmodel.dop)
-    @test mhe14.cov.invP̄ ≈ inv(diagm((1:6).^2))
+    @test mhe14.cov.invP̄ ≈ inv(diagm((1:4).^2))
 
     covestim = SteadyKalmanFilter(linmodel)
     σP_0 = nothing
@@ -1026,7 +1026,7 @@ end
     @test mhe16.He == 3
 
     He, i_ym, nint_u, nint_ym = 1, 1:2, 0, 0
-    P̂_0 = fill(0.5, 4, 4)
+    P̂_0 = fill(0.5, 2, 2)
     P̂_0[diagind(P̂_0)] .= 1.0
     Q̂ = 0.5*P̂_0
     R̂ = sparse([0.25 0; 0 0.25]) # to improve coverage of `inv!` 
@@ -1040,10 +1040,10 @@ end
     @test_throws ArgumentError MovingHorizonEstimator(linmodel, Cwt=-1)
     @test_throws ArgumentError MovingHorizonEstimator(linmodel, He=1, σP_0=nothing)
     @test_throws PosDefException MovingHorizonEstimator(
-        linmodel, He, i_ym, nint_u, nint_ym, zeros(4, 4), Q̂, R̂
+        linmodel, He, i_ym, nint_u, nint_ym, zeros(2, 2), Q̂, R̂
     )
     @test_throws PosDefException MovingHorizonEstimator(
-        linmodel, He, i_ym, nint_u, nint_ym, P̂_0, zeros(4, 4), R̂
+        linmodel, He, i_ym, nint_u, nint_ym, P̂_0, zeros(2, 2), R̂
     )
     @test_throws PosDefException MovingHorizonEstimator(
         linmodel, He, i_ym, nint_u, nint_ym, P̂_0, Q̂, zeros(2, 2)
@@ -1058,13 +1058,13 @@ end
     linmodel = LinModel(sys,Ts,i_d=[3])
     f(x,u,d,model) = model.A*x + model.Bu*u + model.Bd*d
     h(x,d,model)   = model.C*x + model.Dd*d
-    nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 1, solver=nothing, p=linmodel)
+    nonlinmodel = NonLinModel(f, h, Ts, 2, 2, 2, 1, solver=nothing, p=linmodel)
 
     mhe2 = MovingHorizonEstimator(nonlinmodel, He=5, hessian=false)
     @test mhe2.nym == 2
     @test mhe2.nyu == 0
     @test mhe2.nxs == 2
-    @test mhe2.nx̂ == 6
+    @test mhe2.nx̂ == 4
     @test size(mhe2.Ẽ, 2) == 6*mhe2.nx̂
 
     mhe3 = MovingHorizonEstimator(nonlinmodel, He=5, transcription=MultipleShooting(), hessian=false)
@@ -1073,18 +1073,18 @@ end
     mhe4 = MovingHorizonEstimator(nonlinmodel, He=5, transcription=SingleShooting(), hessian=false)
     @test mhe4.transcription isa SingleShooting
 
-    I_6 = Matrix{Float64}(I, 6, 6)
+    I_4 = Matrix{Float64}(I, 4, 4)
     I_2 = Matrix{Float64}(I, 2, 2)
     optim = Model(Ipopt.Optimizer)
-    mhe9 = MovingHorizonEstimator(nonlinmodel, 5, 1:2, 0, [1, 1], I_6, I_6, I_2, 1e5; optim, hessian=false)
-    @test mhe9.cov.P̂_0 ≈ I(6)
-    @test mhe9.cov.Q̂ ≈ I(6)
+    mhe9 = MovingHorizonEstimator(nonlinmodel, 5, 1:2, 0, [1, 1], I_4, I_4, I_2, 1e5; optim, hessian=false)
+    @test mhe9.cov.P̂_0 ≈ I(4)
+    @test mhe9.cov.Q̂ ≈ I(4)
     @test mhe9.cov.R̂ ≈ I(2)
 
     optim = JuMP.Model(optimizer_with_attributes(Ipopt.Optimizer, "nlp_scaling_max_gradient"=>1.0))
-    covestim = ExtendedKalmanFilter(nonlinmodel, 1:2, 0, [1, 1], I_6, I_6, I_2)
+    covestim = ExtendedKalmanFilter(nonlinmodel, 1:2, 0, [1, 1], I_4, I_4, I_2)
     mhe10 = MovingHorizonEstimator(
-        nonlinmodel, 5, 1:2, 0, [1, 1], I_6, I_6, I_2, Inf; optim, covestim, hessian=false
+        nonlinmodel, 5, 1:2, 0, [1, 1], I_4, I_4, I_2, Inf; optim, covestim, hessian=false
     )
     @test solver_name(mhe10.optim) == "Ipopt"
 
@@ -1099,11 +1099,11 @@ end
     @test mhe14.hessian == AutoFiniteDiff()
 
     @test_throws ErrorException MovingHorizonEstimator(
-        nonlinmodel, 5, 1:2, 0, [1, 1], I_6, I_6, I_2, Inf; optim, 
+        nonlinmodel, 5, 1:2, 0, [1, 1], I_4, I_4, I_2, Inf; optim, 
         covestim = InternalModel(nonlinmodel)
     )
     @test_throws ArgumentError MovingHorizonEstimator(
-        nonlinmodel, 5, 1:2, 0, [1, 1], I_6, I_6, I_2, Inf; optim, 
+        nonlinmodel, 5, 1:2, 0, [1, 1], I_4, I_4, I_2, Inf; optim, 
         covestim = UnscentedKalmanFilter(nonlinmodel, nint_ym=[2,2])
     )
 end
@@ -1163,8 +1163,8 @@ end
     mhe2 = MovingHorizonEstimator(linmodel, He=2)
     preparestate!(mhe2, [50, 30], [5])
     x̂ = updatestate!(mhe2, [10, 50], [50, 30], [5])
-    @test x̂ ≈ zeros(6) atol=1e-9
-    @test mhe2.x̂0 ≈ zeros(6) atol=1e-9
+    @test x̂ ≈ zeros(4) atol=1e-9
+    @test mhe2.x̂0 ≈ zeros(4) atol=1e-9
     preparestate!(mhe2, [50, 30], [5])
     info = getinfo(mhe2)
     @test info[:x̂] ≈ x̂ atol=1e-9
@@ -1185,8 +1185,8 @@ end
     mhe2 = MovingHorizonEstimator(linmodel, He=2, nint_u=[1, 1], nint_ym=[0, 0], direct=false)
     preparestate!(mhe2, [50, 30], [5])
     x̂ = updatestate!(mhe2, [10, 50], [50, 30], [5])
-    @test x̂ ≈ zeros(6) atol=1e-9
-    @test mhe2.x̂0 ≈ zeros(6) atol=1e-9
+    @test x̂ ≈ zeros(4) atol=1e-9
+    @test mhe2.x̂0 ≈ zeros(4) atol=1e-9
     info = getinfo(mhe2)
     @test info[:x̂] ≈ x̂ atol=1e-9
     @test info[:Ŷ][end-1:end] ≈ [50, 30] atol=1e-9
@@ -1201,7 +1201,7 @@ end
     end
     @test mhe2([5]) ≈ [51, 32] atol=1e-2
 
-    Q̂ = diagm([1/4, 1/4, 1/4, 1/4].^2) 
+    Q̂ = diagm([1/4, 1/4].^2) 
     R̂ = diagm([1, 1].^2)
     optim = Model(DAQP.Optimizer)
     covestim = SteadyKalmanFilter(linmodel, 1:2, 0, 0, Q̂, R̂)
@@ -1209,8 +1209,8 @@ end
     mhe3 = MovingHorizonEstimator(linmodel, 2, 1:2, 0, 0, P̂_0, Q̂, R̂; optim, covestim)
     preparestate!(mhe3, [50, 30], [5])
     x̂ = updatestate!(mhe3, [10, 50], [50, 30], [5])
-    @test x̂ ≈ zeros(4) atol=1e-9
-    @test mhe3.x̂0 ≈ zeros(4) atol=1e-9
+    @test x̂ ≈ zeros(2) atol=1e-9
+    @test mhe3.x̂0 ≈ zeros(2) atol=1e-9
     preparestate!(mhe3, [50, 30], [5])
     info = getinfo(mhe3)
     @test info[:x̂] ≈ x̂ atol=1e-9
@@ -1219,8 +1219,8 @@ end
     mhe3b = MovingHorizonEstimator(linmodel; He=1, σP_0=nothing, covestim)
     preparestate!(mhe3b, [50, 30], [5])
     x̂ = updatestate!(mhe3b, [10, 50], [50, 30], [5])
-    @test x̂ ≈ zeros(6) atol=1e-9
-    @test mhe3b.x̂0 ≈ zeros(6) atol=1e-9
+    @test x̂ ≈ zeros(4) atol=1e-9
+    @test mhe3b.x̂0 ≈ zeros(4) atol=1e-9
     @test mhe3b.cov.invP̄ ≈ inv(covestim.cov.P̂)
     preparestate!(mhe3b, [50, 30], [5])
     info = getinfo(mhe3b)
@@ -1239,7 +1239,7 @@ end
         (:warn, "NaN values in the MHE measurements ym: ignoring them in the objective"),
         preparestate!(mhe4, [50, NaN], [5])
     )
-    @test mhe4.x̂0 ≈ zeros(6) atol=1e-9
+    @test mhe4.x̂0 ≈ zeros(4) atol=1e-9
     mhe5 = MovingHorizonEstimator(linmodel, He=2, direct=false)
     @test_logs(
         (:warn, "NaN values in the MHE measurements ym: ignoring them in the objective"),
@@ -1281,25 +1281,25 @@ end
     linmodel = setop!(linmodel, uop=[10,50], yop=[50,30], dop=[5])
     f(x,u,d,model) = model.A*x + model.Bu*u + model.Bd*d
     h(x,d,model)   = model.C*x + model.Dd*d
-    nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 1, solver=nothing, p=linmodel)
+    nonlinmodel = NonLinModel(f, h, Ts, 2, 2, 2, 1, solver=nothing, p=linmodel)
     nonlinmodel = setop!(nonlinmodel, uop=[10,50], yop=[50,30], dop=[5])
 
     mhe1 = MovingHorizonEstimator(nonlinmodel, He=3, hessian=false)
     JuMP.set_attribute(mhe1.optim, "tol", 1e-7)
     preparestate!(mhe1, [50, 30], [5])
     x̂ = updatestate!(mhe1, [10, 50], [50, 30], [5])
-    @test x̂ ≈ zeros(6) atol=1e-9
-    @test mhe1.x̂0 ≈ zeros(6) atol=1e-9
+    @test x̂ ≈ zeros(4) atol=1e-9
+    @test mhe1.x̂0 ≈ zeros(4) atol=1e-9
     preparestate!(mhe1, [50, 30], [5])
     @test evaloutput(mhe1, [5]) ≈ mhe1([5]) ≈ [50, 30]
     info = getinfo(mhe1)
     @test info[:x̂] ≈ x̂ atol=1e-9
     @test info[:Ŷ][end-1:end] ≈ [50, 30] atol=1e-9
 
-    @test initstate!(mhe1, [11, 52], [50, 30], [5]) ≈ zeros(6) atol=1e-9
+    @test initstate!(mhe1, [11, 52], [50, 30], [5]) ≈ zeros(4) atol=1e-9
     @test mhe1.lastu0 ≈ [1, 2]
-    setstate!(mhe1, [1,2,3,4,5,6])
-    @test mhe1.x̂0 ≈ [1,2,3,4,5,6]
+    setstate!(mhe1, [1,2,3,4])
+    @test mhe1.x̂0 ≈ [1,2,3,4]
     for i in 1:50
         preparestate!(mhe1, [50, 30], [5])
         updatestate!(mhe1, [11, 52], [50, 30], [5])
@@ -1317,8 +1317,8 @@ end
     JuMP.set_attribute(mhe1b.optim, "tol", 1e-7)
     preparestate!(mhe1b, [50, 30], [5])
     x̂ = updatestate!(mhe1b, [10, 50], [50, 30], [5])
-    @test x̂ ≈ zeros(6) atol=1e-9
-    @test mhe1b.x̂0 ≈ zeros(6) atol=1e-9
+    @test x̂ ≈ zeros(4) atol=1e-9
+    @test mhe1b.x̂0 ≈ zeros(4) atol=1e-9
     info = getinfo(mhe1b)
     @test info[:x̂] ≈ x̂ atol=1e-9
     @test info[:Ŷ][end-1:end] ≈ [50, 30] atol=1e-9
@@ -1327,16 +1327,16 @@ end
     mhe1c = setconstraint!(mhe1c, v̂min = [-1000, -1000], v̂max = [1000, 1000]) # coverage of getinfo Hessian of Lagrangian
     preparestate!(mhe1c, [50, 30], [5])
     x̂ = updatestate!(mhe1c, [10, 50], [50, 30], [5])
-    @test x̂ ≈ zeros(6) atol=1e-9
-    @test mhe1c.x̂0 ≈ zeros(6) atol=1e-9
+    @test x̂ ≈ zeros(4) atol=1e-9
+    @test mhe1c.x̂0 ≈ zeros(4) atol=1e-9
     info = getinfo(mhe1c)
     @test info[:x̂] ≈ x̂ atol=1e-9
     @test info[:Ŷ][end-1:end] ≈ [50, 30] atol=1e-9
 
-    @test initstate!(mhe1c, [11, 52], [50, 30], [5]) ≈ zeros(6) atol=1e-9
+    @test initstate!(mhe1c, [11, 52], [50, 30], [5]) ≈ zeros(4) atol=1e-9
     @test mhe1c.lastu0 ≈ [1, 2]
-    setstate!(mhe1c, [1,2,3,4,5,6])
-    @test mhe1c.x̂0 ≈ [1,2,3,4,5,6]
+    setstate!(mhe1c, [1,2,3,4])
+    @test mhe1c.x̂0 ≈ [1,2,3,4]
     for i in 1:50
         preparestate!(mhe1c, [50, 30], [5])
         updatestate!(mhe1c, [11, 52], [50, 30], [5])
@@ -1360,15 +1360,15 @@ end
     preparestate!(mhe2, [50, 30], [5])
     @test mhe2([5]) ≈ [50, 30] atol=5e-3
 
-    Q̂ = diagm([1/4, 1/4, 1/4, 1/4].^2) 
+    Q̂ = diagm([1/4, 1/4].^2) 
     R̂ = diagm([1, 1].^2)
     optim = Model(Ipopt.Optimizer)
     covestim = ExtendedKalmanFilter(nonlinmodel, 1:2, 0, 0, Q̂, Q̂, R̂)
     mhe5 = MovingHorizonEstimator(nonlinmodel, 1, 1:2, 0, 0, Q̂, Q̂, R̂; optim, covestim, hessian=false)
     preparestate!(mhe5, [50, 30], [5])
     x̂ = updatestate!(mhe5, [10, 50], [50, 30], [5])
-    @test x̂ ≈ zeros(4) atol=1e-9
-    @test mhe5.x̂0 ≈ zeros(4) atol=1e-9
+    @test x̂ ≈ zeros(2) atol=1e-9
+    @test mhe5.x̂0 ≈ zeros(2) atol=1e-9
     preparestate!(mhe5, [50, 30], [5])
     @test evaloutput(mhe5, [5]) ≈ mhe5([5]) ≈ [50, 30]
     info = getinfo(mhe5)
@@ -1394,13 +1394,13 @@ end
     @test mhe8.jacobian isa AutoFiniteDiff
     @test mhe8.hessian isa AutoFiniteDiff 
     x̂ = preparestate!(mhe8, [50, 30], [5])
-    @test x̂ ≈ zeros(6) atol=1e-6
+    @test x̂ ≈ zeros(4) atol=1e-6
     updatestate!(mhe8, [10, 50], [50, 30], [5])
     @test_logs(
         (:warn, "NaN values in the MHE measurements ym: ignoring them in the objective"),
         preparestate!(mhe8, [50, NaN], [5])
     )
-    @test mhe8.x̂0 ≈ zeros(6) atol=1e-6
+    @test mhe8.x̂0 ≈ zeros(4) atol=1e-6
 
     function f!(ẋ, x, u, d, p)
         ẋ[] = -p[] * (x[] - 0.2 * u[] - 0.2 * d[])
@@ -1434,7 +1434,7 @@ end
     linmodel = setop!(linmodel, uop=[10,50], yop=[50,30], dop=[5])
     f(x,u,d,model) = model.A*x + model.Bu*u + model.Bd*d
     h(x,d,model)   = model.C*x + model.Dd*d
-    nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 1, solver=nothing, p=linmodel)
+    nonlinmodel = NonLinModel(f, h, Ts, 2, 2, 2, 1, solver=nothing, p=linmodel)
     nonlinmodel = setop!(nonlinmodel, uop=[10,50], yop=[50,30], dop=[5])
 
     mhe3 = MovingHorizonEstimator(
@@ -1447,11 +1447,11 @@ end
     preparestate!(mhe3, [50, 30], [5])
     @test mhe3([5]) ≈ [50, 30] atol=5e-3
     initstate!(mhe3, [10, 50], [50, 30], [5])
-    setstate!(mhe3, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    setstate!(mhe3, [0.0, 0.0, 0.0, 0.0])
     preparestate!(mhe3, [50, 30], [5])
     updatestate!(mhe3, [10, 50], [50, 30], [5])
     info = getinfo(mhe3) # test getinfo when Nk<He 
-    @test info[:Ŵ] ≈ [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    @test info[:Ŵ] ≈ [0.0, 0.0, 0.0, 0.0]
     @test info[:V̂] ≈ [0.0, 0.0]
 
     function f!(ẋ, x, u, d, p)
@@ -1689,7 +1689,7 @@ end
     linmodel = setop!(LinModel(sys,Ts,i_u=[1,2], i_d=[3]), uop=[10,50], yop=[50,30], dop=[5])
     f(x,u,d,model) = model.A*x + model.Bu*u + model.Bd*d
     h(x,d,model)   = model.C*x + model.Dd*d
-    nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 1, p=linmodel, solver=nothing)
+    nonlinmodel = NonLinModel(f, h, Ts, 2, 2, 2, 1, p=linmodel, solver=nothing)
     nonlinmodel = setop!(nonlinmodel, uop=[10,50], yop=[50,30], dop=[5])
     mhe = MovingHorizonEstimator(nonlinmodel, nint_ym=0, He=1, hessian=false)
     preparestate!(mhe, [50, 30], [5])
@@ -1990,7 +1990,7 @@ end
 
     f = (x,u,d,model) -> model.A*x + model.Bu*u + model.Bd*d
     h = (x,d,model)   -> model.C*x + model.Dd*d
-    nonlinmodel2 = NonLinModel(f, h, Ts, 2, 4, 2, 1, solver=nothing, p=linmodel2)
+    nonlinmodel2 = NonLinModel(f, h, Ts, 2, 2, 2, 1, solver=nothing, p=linmodel2)
     nonlinmodel2 = setop!(nonlinmodel2, uop=[10,50], yop=[50,30], dop=[5])
     function gcnlv!(LHS, X̂e, _, _, _, _, _, _, _, _, nx̂, _)
         nc_Nk = length(X̂e) ÷ nx̂
@@ -2172,8 +2172,8 @@ end
     linmodel = setop!(LinModel(sys,Ts,i_d=[3]), uop=[10,50], yop=[50,30], dop=[20])
     kf  = KalmanFilter(linmodel, nint_ym=0, direct=false)
     mhe = MovingHorizonEstimator(linmodel, He=3, nint_ym=0, direct=false)
-    X̂_mhe = zeros(4, 6)
-    X̂_kf  = zeros(4, 6)
+    X̂_mhe = zeros(2, 6)
+    X̂_kf  = zeros(2, 6)
     for i in 1:6
         y = [50,31] + randn(2)
         x̂_mhe = preparestate!(mhe, y, [25])
@@ -2190,8 +2190,8 @@ end
     σP̂ = sqrt.(diag(kf.cov.P̂))
     mhe = MovingHorizonEstimator(linmodel, He=3, nint_ym=0, direct=true, σP_0=σP̂)
     updatestate!(kf, [10, 50], [50, 30], [20])
-    X̂_mhe = zeros(4, 6)
-    X̂_kf  = zeros(4, 6)
+    X̂_mhe = zeros(2, 6)
+    X̂_kf  = zeros(2, 6)
     for i in 1:6
         y = [50,31] + randn(2)
         x̂_mhe = preparestate!(mhe, y, [25])
@@ -2205,14 +2205,14 @@ end
 
     f = (x,u,d,model) -> model.A*x + model.Bu*u + model.Bd*d
     h = (x,d,model)   -> model.C*x + model.Dd*d
-    nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 1, p=linmodel, solver=nothing)
+    nonlinmodel = NonLinModel(f, h, Ts, 2, 2, 2, 1, p=linmodel, solver=nothing)
     nonlinmodel = setop!(nonlinmodel, uop=[10,50], yop=[50,30], dop=[20])
     ukf = UnscentedKalmanFilter(nonlinmodel, nint_ym=0, direct=false)
     ekf = ExtendedKalmanFilter(nonlinmodel, nint_ym=0, direct=false)
     mhe = MovingHorizonEstimator(nonlinmodel, He=5, nint_ym=0, direct=false, hessian=false)
-    X̂_mhe = zeros(4, 6)
-    X̂_ukf = zeros(4, 6)
-    X̂_ekf = zeros(4, 6)
+    X̂_mhe = zeros(2, 6)
+    X̂_ukf = zeros(2, 6)
+    X̂_ekf = zeros(2, 6)
     for i in 1:6
         y = [50,31] + randn(2)
         x̂_mhe = preparestate!(mhe, y, [25])
@@ -2237,9 +2237,9 @@ end
     mhe = MovingHorizonEstimator(nonlinmodel, He=5, nint_ym=0, direct=true, σP_0=σP̂, hessian=false)
     updatestate!(ukf, [10, 50], [50, 30], [20])
     updatestate!(ekf, [10, 50], [50, 30], [20])
-    X̂_mhe = zeros(4, 6)
-    X̂_ukf = zeros(4, 6)
-    X̂_ekf = zeros(4, 6)
+    X̂_mhe = zeros(2, 6)
+    X̂_ukf = zeros(2, 6)
+    X̂_ekf = zeros(2, 6)
     for i in 1:6
         y = [50,31] + randn(2)
         x̂_mhe = preparestate!(mhe, y, [20])
@@ -2261,18 +2261,18 @@ end
     linmodel = setop!(LinModel(sys,Ts,i_d=[3]), uop=[10,50], yop=[50,30], dop=[20])
     f = (x,u,d,model) -> model.A*x + model.Bu*u + model.Bd*d
     h = (x,d,model)   -> model.C*x + model.Dd*d
-    nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 1, p=linmodel, solver=nothing)
+    nonlinmodel = NonLinModel(f, h, Ts, 2, 2, 2, 1, p=linmodel, solver=nothing)
     nonlinmodel = setop!(nonlinmodel, uop=[10,50], yop=[50,30], dop=[20])
     mhe_lin = MovingHorizonEstimator(linmodel, He=5, nint_ym=0, direct=true)
     mhe_lin = setconstraint!(
-        mhe_lin, x̂min=[-100, -100, -100, -100], ŵmin=[10,10,10,10]
+        mhe_lin, x̂min=[-100, -100], ŵmin=[10, 10]
     )
     mhe_nonlin = MovingHorizonEstimator(nonlinmodel, He=5, nint_ym=0, direct=true, hessian=false)
     mhe_nonlin = setconstraint!(
-        mhe_nonlin, x̂min=[-100, -100, -100, -100], ŵmin=[10,10,10,10]
+        mhe_nonlin, x̂min=[-100, -100], ŵmin=[10, 10]
     )
-    X̂_lin = zeros(4, 6)
-    X̂_nonlin = zeros(4, 6)
+    X̂_lin = zeros(2, 6)
+    X̂_nonlin = zeros(2, 6)
     for i in 1:6
         y = [50,31] + randn(2)
         x̂_lin = preparestate!(mhe_lin, y, [25])
@@ -2285,14 +2285,14 @@ end
     @test X̂_lin ≈ X̂_nonlin atol=5e-3 rtol=5e-3
     mhe2_lin = MovingHorizonEstimator(linmodel, He=5, nint_ym=0, direct=false)
     mhe2_lin = setconstraint!(
-        mhe2_lin, x̂min=[-100, -100, -100, -100], ŵmin=[10,10,10,10]
+        mhe2_lin, x̂min=[-100, -100], ŵmin=[10, 10]
     )
     mhe2_nonlin = MovingHorizonEstimator(nonlinmodel, He=5, nint_ym=0, direct=false, hessian=false)
     mhe2_nonlin = setconstraint!(
-        mhe2_nonlin, x̂min=[-100, -100, -100, -100], ŵmin=[10,10,10,10]
+        mhe2_nonlin, x̂min=[-100, -100], ŵmin=[10, 10]
     )
-    X̂_lin = zeros(4, 6)
-    X̂_nonlin = zeros(4, 6)
+    X̂_lin = zeros(2, 6)
+    X̂_nonlin = zeros(2, 6)
     for i in 1:6
         y = [50,31] + randn(2)
         x̂_lin = preparestate!(mhe2_lin, y, [25])
@@ -2324,7 +2324,7 @@ end
     @test manual2.nym == 1
     @test manual2.nyu == 1
     @test manual2.nxs == 1
-    @test manual2.nx̂ == 5
+    @test manual2.nx̂ == 3
     @test manual2.nint_ym == [1]
 
     manual3 = ManualEstimator(linmodel, nint_ym=0)
