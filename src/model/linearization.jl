@@ -120,8 +120,9 @@ julia> linmodel.A
         \mathbf{y_{op}} &= \mathbf{h(x_{op}, d_{op}, p)}
     \end{aligned}
     ```
-    Notice that ``\mathbf{f_{op} - x_{op} = 0}`` if the point is an equilibrium. The 
-    equations are similar if the nonlinear model has nonzero operating points.
+    Notice that ``\mathbf{f_{op} - x_{op} = 0}`` if the point is an equilibrium. A zero-
+    order hold discretizes all the inputs since otherwise it would be non-causal. The
+    equations are similar if the nonlinear model has nonzero operating points. 
 
     Automatic differentiation (AD) allows exact Jacobians. The [`NonLinModel`](@ref) `f` and
     `h` functions must be compatible with this feature though. See [`JuMP` documentation](@extref JuMP Common-mistakes-when-writing-a-user-defined-operator)
@@ -314,28 +315,33 @@ function linearize_core!(
     B = zeros(NT, nx, nu + nd + 1) # the last column is fop
     C = zeros(NT, ny, nx)
     D = zeros(NT, ny, nu + nd + 1) # the last column is not used
-    Bu, Bd = @views B[:, 1:nu], @views B[:, (nu + 1):(nu + nd)]
-    Dd     = @views D[:, (nu + 1):(nu + nd)]
-    fop    = @views B[:, end]
 
-    A   .= ∂f_∂x .- ∂f_∂a * (∂q_∂a \ ∂q_∂x)
-    Bu  .= ∂f_∂u .- ∂f_∂a * (∂q_∂a \ ∂q_∂u)
-    Bd  .= ∂f_∂d .- ∂f_∂a * (∂q_∂a \ ∂q_∂d)
-    C   .= ∂h_∂x .- ∂h_∂a * (∂q_∂a \ ∂q_∂x)
-    Dd  .= ∂h_∂d .- ∂h_∂a * (∂q_∂a \ ∂q_∂d)
+    Bu  = @views B[:, 1:nu]
+    Bd  = @views B[:, (nu + 1):(nu + nd)]
+    Dd  = @views D[:, (nu + 1):(nu + nd)]
+    fop = @views B[:, end]
+
+    ∂a_∂x = ∂q_∂a \ ∂q_∂x
+    ∂a_∂u = ∂q_∂a \ ∂q_∂u
+    ∂a_∂d = ∂q_∂a \ ∂q_∂d
+
+    A   .= ∂f_∂x .- ∂f_∂a * ∂a_∂x
+    Bu  .= ∂f_∂u .- ∂f_∂a * ∂a_∂u
+    Bd  .= ∂f_∂d .- ∂f_∂a * ∂a_∂d
+    C   .= ∂h_∂x .- ∂h_∂a * ∂a_∂x
+    Dd  .= ∂h_∂d .- ∂h_∂a * ∂a_∂d
     fop .= ẋ
-
-    sys = ss(A, B, C, D)
-    is_zoh = iszero(model.transcription.h)
-    sys_dis = c2d(sys, model.Ts, is_zoh ? :zoh : :tustin)
     
-    linmodel.A   .= sys_dis.A
-    linmodel.Bu  .= sys_dis.B[:, 1:nu]
-    linmodel.Bd  .= sys_dis.B[:, (nu+1):(nu+nd)]
-    linmodel.C   .= sys_dis.C
-    linmodel.Dd  .= sys_dis.D[:, (nu+1):(nu+nd)]
-    linmodel.fop .= x .+ sys_dis.B[:, end] .+ model.xop
-    linmodel.yop .= y .+ model.yop
+    sys = ss(A, B, C, D)
+    sys_dis = c2d(sys, model.Ts, :zoh)
+
+    linmodel.A   .= @views sys_dis.A
+    linmodel.Bu  .= @views sys_dis.B[:, 1:nu]
+    linmodel.Bd  .= @views sys_dis.B[:, (nu + 1):(nu + nd)]
+    linmodel.C   .= @views sys_dis.C
+    linmodel.Dd  .= @views sys_dis.D[:, (nu + 1):(nu + nd)]
+    linmodel.fop .= @views sys_dis.B[:, end]
+
     return nothing
 end
 

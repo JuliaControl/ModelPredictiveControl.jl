@@ -229,8 +229,8 @@ LinModel with a sample time Ts = 0.5 s:
 ```
 """
 function LinModel(sys::TransferFunction, Ts::Union{Real,Nothing} = nothing; kwargs...) 
-    sys_min = ss(sys) # minreal is automatically called during conversion
-    return LinModel(sys_min, Ts; kwargs...)
+    sys_min = ss(sys)
+    return LinModel(sys_min, Ts; kwargs...) # minreal is called inside this constructor
 end
 
 
