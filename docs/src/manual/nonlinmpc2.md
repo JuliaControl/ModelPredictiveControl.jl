@@ -240,7 +240,7 @@ res = simDAE(plant, N; x_0)
 Providing a `dnext` keyword argument to [`updatestate!`](@ref) allows discretizing the
 measured disturbances with first-order hold (FOH), instead of zero-order hold, which is
 consistent with the method applied internally by the [`MovingHorizonEstimator`](@ref) (see
-details in [`TapezoidalCollocation`](@ref) extended help). We can now plot the result:
+details in [`TrapezoidalCollocation`](@ref) extended help). We can now plot the result:
 
 ```@example 1
 using Plots
