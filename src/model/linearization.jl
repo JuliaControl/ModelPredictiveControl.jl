@@ -120,8 +120,9 @@ julia> linmodel.A
         \mathbf{y_{op}} &= \mathbf{h(x_{op}, d_{op}, p)}
     \end{aligned}
     ```
-    Notice that ``\mathbf{f_{op} - x_{op} = 0}`` if the point is an equilibrium. The 
-    equations are similar if the nonlinear model has nonzero operating points.
+    Notice that ``\mathbf{f_{op} - x_{op} = 0}`` if the point is an equilibrium. A zero-
+    order hold discretizes all the inputs since otherwise it would be non-causal. The
+    equations are similar if the nonlinear model has nonzero operating points. 
 
     Automatic differentiation (AD) allows exact Jacobians. The [`NonLinModel`](@ref) `f` and
     `h` functions must be compatible with this feature though. See [`JuMP` documentation](@extref JuMP Common-mistakes-when-writing-a-user-defined-operator)
@@ -140,6 +141,36 @@ function linearize(model::SimModelODE{NT}; kwargs...) where NT<:Real
     linmodel.yname .= model.yname
     linmodel.dname .= model.dname
     return linearize!(linmodel, model; kwargs...)
+end
+
+function linearize_dae(
+    model::SimModelDAE{NT};
+    x=(model.buffer.x .= model.x0 .+ model.xop),
+    u=model.uop,
+    d=model.dop
+) where NT<:Real
+    nx, na, nu, nd, ny = model.nx, model.na, model.nu, model.nd, model.ny
+
+    
+    x0 = x .- model.xop
+    u0 = u .- model.uop
+    d0 = d .- model.dop
+    
+    A  = Matrix{NT}(undef, nx, nx)
+    Bu = Matrix{NT}(undef, nx, nu)
+    C  = Matrix{NT}(undef, ny, nx)
+    Bd = Matrix{NT}(undef, nx, nd)
+    Dd = Matrix{NT}(undef, ny, nd)
+    linmodel = LinModel{NT}(A, Bu, C, Bd, Dd, model.Ts, model.unit)
+    linearize_core!(linmodel, model, x0, u0, d0)
+    linmodel.xop .= x
+    linmodel.uop .= u
+    linmodel.dop .= d
+    linmodel.xname .= model.xname
+    linmodel.uname .= model.uname
+    linmodel.yname .= model.yname
+    linmodel.dname .= model.dname
+    return linmodel
 end
 
 """
@@ -208,6 +239,109 @@ function linearize_core!(linmodel::LinModel, model::SimModelODE, x, u, d)
     cst_d = Constant(d)
     backend = model.jacobian
     model.linfunc!(xnext, y, A, Bu, C, Bd, Dd, backend, x, u, d, cst_x, cst_u, cst_d)
+    return nothing
+end
+
+"Compute the continuous linearization of a differential-algebraic simulation model."
+function linearize_core!(
+    linmodel::LinModel{NT}, model::SimModelDAE, x, u, d
+) where {NT<:Real}
+    nx, na, nu, nd, ny = model.nx, model.na, model.nu, model.nd, model.ny
+
+   
+    # === root solving q(x,a,u,d,p)=0 for a consistent initial condition ===
+    if na > 0
+        model.x0_optim .= x
+        model.u0_optim .= u
+        model.d0_optim .= d
+        a0var = model.optim_output[:a0var]
+        a = solve!(model, model.optim_output, a0var, model.a0)
+    else
+        a = model.buffer.a
+    end
+    
+    # === linearization of the DAE model ===
+    ix_fq = (1):(nx)
+    ia_fq = (nx + 1):(nx + na)
+    iu_fq = (nx + na + 1):(nx + na + nu)
+    id_fq = (nx + na + nu + 1):(nx + na + nu + nd)
+    ẋ, q, y = model.buffer.x, model.buffer.a, model.buffer.y
+    outputs_fq, args_fq = [ẋ; q], [x; a; u; d]
+    function fq_args!(outputs_fq, args_fq)
+        arg_x, arg_a = @views args_fq[ix_fq], args_fq[ia_fq]
+        arg_u, arg_d = @views args_fq[iu_fq], args_fq[id_fq]
+        out_ẋ, out_q = @views outputs_fq[ix_fq], outputs_fq[ia_fq]
+        model.fq!(out_ẋ, out_q, arg_x, arg_a, arg_u, arg_d, model.p)
+        return nothing
+    end
+    ix_h = (1):(nx)
+    ia_h = (nx + 1):(nx + na)
+    id_h = (nx + na + 1):(nx + na + nd)
+    outputs_h, args_h = y, [x; a; d]
+    function h_args!(outputs_h, args_h)
+        arg_x, arg_a, arg_d = @views args_h[ix_h], args_h[ia_h], args_h[id_h]
+        out_y = outputs_h
+        model.h!(out_y, arg_x, arg_a, arg_d, model.p)
+        return nothing
+    end
+    backend = model.jacobian
+    strict = Val(true)    
+    ∂f_∂x, ∂f_∂a, ∂f_∂d = zeros(NT, nx, nx), zeros(NT, nx, na), zeros(NT, nx, nd)
+    ∂q_∂x, ∂q_∂a, ∂q_∂d = zeros(NT, na, nx), zeros(NT, na, na), zeros(NT, na, nd)
+    ∂h_∂x, ∂h_∂a, ∂h_∂d = zeros(NT, ny, nx), zeros(NT, ny, na), zeros(NT, ny, nd)
+    ∂f_∂u, ∂q_∂u = zeros(NT, nx, nu), zeros(NT, na, nu)
+    ∇fq, ∇h = zeros(NT, nx + na, nx + na + nu + nd), zeros(NT, ny, nx + na + nd)
+
+    fq_args_prep = prepare_jacobian(fq_args!, outputs_fq, backend, args_fq; strict)
+    h_args_prep  = prepare_jacobian(h_args!,  outputs_h,  backend, args_h;  strict)
+    jacobian!(fq_args!, outputs_fq, ∇fq, fq_args_prep, backend, args_fq)
+    jacobian!(h_args!,  outputs_h,  ∇h,  h_args_prep,  backend, args_h)
+    model.fq!(ẋ, q, x, a, u, d, model.p)
+    model.h!(y, x, a, d, model.p)
+
+    ∂f_∂x .= @views ∇fq[ix_fq, ix_fq]
+    ∂f_∂a .= @views ∇fq[ix_fq, ia_fq]
+    ∂f_∂u .= @views ∇fq[ix_fq, iu_fq]
+    ∂f_∂d .= @views ∇fq[ix_fq, id_fq]
+    ∂q_∂x .= @views ∇fq[ia_fq, ix_fq]
+    ∂q_∂a .= @views ∇fq[ia_fq, ia_fq]
+    ∂q_∂u .= @views ∇fq[ia_fq, iu_fq]
+    ∂q_∂d .= @views ∇fq[ia_fq, id_fq]
+    ∂h_∂x .= @views  ∇h[ix_h, ix_h]
+    ∂h_∂a .= @views  ∇h[ix_h, ia_h]
+    ∂h_∂d .= @views  ∇h[ix_h, id_h]
+
+    A = zeros(NT, nx, nx)
+    B = zeros(NT, nx, nu + nd + 1) # the last column is fop
+    C = zeros(NT, ny, nx)
+    D = zeros(NT, ny, nu + nd + 1) # the last column is not used
+
+    Bu  = @views B[:, 1:nu]
+    Bd  = @views B[:, (nu + 1):(nu + nd)]
+    Dd  = @views D[:, (nu + 1):(nu + nd)]
+    fop = @views B[:, end]
+
+    ∂a_∂x = ∂q_∂a \ ∂q_∂x
+    ∂a_∂u = ∂q_∂a \ ∂q_∂u
+    ∂a_∂d = ∂q_∂a \ ∂q_∂d
+
+    A   .= ∂f_∂x .- ∂f_∂a * ∂a_∂x
+    Bu  .= ∂f_∂u .- ∂f_∂a * ∂a_∂u
+    Bd  .= ∂f_∂d .- ∂f_∂a * ∂a_∂d
+    C   .= ∂h_∂x .- ∂h_∂a * ∂a_∂x
+    Dd  .= ∂h_∂d .- ∂h_∂a * ∂a_∂d
+    fop .= ẋ
+    
+    sys = ss(A, B, C, D)
+    sys_dis = c2d(sys, model.Ts, :zoh)
+
+    linmodel.A   .= @views sys_dis.A
+    linmodel.Bu  .= @views sys_dis.B[:, 1:nu]
+    linmodel.Bd  .= @views sys_dis.B[:, (nu + 1):(nu + nd)]
+    linmodel.C   .= @views sys_dis.C
+    linmodel.Dd  .= @views sys_dis.D[:, (nu + 1):(nu + nd)]
+    linmodel.fop .= @views sys_dis.B[:, end]
+
     return nothing
 end
 
