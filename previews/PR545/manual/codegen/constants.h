@@ -161,6 +161,8 @@ extern "C" {
 #define DAQP_STATE_PRESOLVED 16384
 // Warm phase in the next daqp_ldp (see daqp_ldp)
 #define DAQP_STATE_WARM_PHASE 32768
+// The latest daqp_update_ldp failed (what it left pending is formed again before a solve)
+#define DAQP_STATE_UPDATE_FAILED 65536
 // The latest daqp_solve succeeded without eliminated equalities (cleared by updates; bit 128 is unused in the state)
 #define DAQP_STATE_SOLVED 128
 

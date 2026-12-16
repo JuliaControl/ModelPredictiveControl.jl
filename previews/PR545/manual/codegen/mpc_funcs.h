@@ -55,22 +55,23 @@ extern DAQPWorkspace daqp_work;
 #ifndef MPC_FUNCS_MPC_H
 #define MPC_FUNCS_MPC_H
 
-#define N_THETA 11
-#define N_STATE 6
+#define N_THETA 9
+#define N_STATE 4
 #define N_REFERENCE 2
 #define N_DISTURBANCE_BASE 1
 #define N_DISTURBANCE 1
 #define N_CONTROL_PREV 2
+#define N_EQUALITY 0
 #define N_AFFINE_PARAMETER 0
 #define N_AFFINE_PARAMETER_BASE 0
 #define N_CONTROL 2
 
-extern c_float mpc_parameter[11];
-extern c_float Dth[110];
+extern c_float mpc_parameter[9];
+extern c_float Dth[90];
 extern c_float du[10];
 extern c_float dl[10];
 
-extern c_float Uth_offset[22];
+extern c_float Uth_offset[18];
 
 extern c_float u_offset[2];
 
@@ -84,12 +85,12 @@ int mpc_compute_control(c_float* control, c_float* state, c_float* reference, c_
 int mpc_compute_control(c_float* control, c_float* state, c_float* reference, c_float* disturbance);
 #endif
 #define N_MEASUREMENT 2
-#define N_OBSERVER_STATE 6
+#define N_OBSERVER_STATE 4
 #define N_OBSERVER_CONTROL 2
 #define N_OBSERVER_DISTURBANCE 1
-extern c_float MPC_PLANT_DYNAMICS[60];
-extern c_float MPC_MEASUREMENT_FUNCTION[16];
-extern c_float K_TRANSPOSE_OBSERVER[12];
+extern c_float MPC_PLANT_DYNAMICS[32];
+extern c_float MPC_MEASUREMENT_FUNCTION[12];
+extern c_float K_TRANSPOSE_OBSERVER[8];
 void mpc_predict_state(c_float* state, c_float* control, c_float* disturbance);
 void mpc_correct_state(c_float* state, c_float* measurement, c_float* distrubance);
 #endif // ifndef MPC_FUNCS_MPC_H
