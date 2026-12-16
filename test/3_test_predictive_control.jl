@@ -298,9 +298,9 @@ end
     setconstraint!(mpc, wmin=[-7, -12], wmax=[75, 65])
     @test mpc.con.Wmin  ≈ [-7, -12, -7, -12]
     @test mpc.con.Wmax  ≈ [75, 65, 75, 65]
-    setconstraint!(mpc, x̂min=[-21,-22,-23,-24,-25,-26], x̂max=[21,22,23,24,25,26])
-    @test mpc.con.x̂0min ≈ [-21,-22,-23,-24,-25,-26]
-    @test mpc.con.x̂0max ≈ [21,22,23,24,25,26]
+    setconstraint!(mpc, x̂min=[-21,-22,-23,-24], x̂max=[21,22,23,24])
+    @test mpc.con.x̂0min ≈ [-21,-22,-23,-24]
+    @test mpc.con.x̂0max ≈ [21,22,23,24]
 
     setconstraint!(mpc, c_umin=[0.01,0.02], c_umax=[0.03,0.04])
     @test -mpc.con.A_Umin[:, end] ≈ [0.01,0.02]
@@ -314,9 +314,9 @@ end
     setconstraint!(mpc, c_wmin=[2.00,2.01], c_wmax=[2.02,2.03])
     @test -mpc.con.A_Wmin[:, end] ≈ [2.00,2.01,2.00,2.01]
     @test -mpc.con.A_Wmax[:, end] ≈ [2.02,2.03,2.02,2.03]
-    setconstraint!(mpc, c_x̂min=[0.21,0.22,0.23,0.24,0.25,0.26], c_x̂max=[0.31,0.32,0.33,0.34,0.35,0.36])
-    @test -mpc.con.A_x̂min[:, end] ≈ [0.21,0.22,0.23,0.24,0.25,0.26]
-    @test -mpc.con.A_x̂max[:, end] ≈ [0.31,0.32,0.33,0.34,0.35,0.36]
+    setconstraint!(mpc, c_x̂min=[0.21,0.22,0.23,0.24], c_x̂max=[0.31,0.32,0.33,0.34])
+    @test -mpc.con.A_x̂min[:, end] ≈ [0.21,0.22,0.23,0.24]
+    @test -mpc.con.A_x̂max[:, end] ≈ [0.31,0.32,0.33,0.34]
 
     model2 = LinModel(tf([2], [10, 1]), 3.0)
     mpc2 = LinMPC(model2, Hp=50, Hc=5, Wr=[1])
@@ -891,7 +891,7 @@ end
     linmodel1 = LinModel(sys,Ts,i_d=[3])
     f = (x,u,d,model) -> model.A*x + model.Bu*u + model.Bd*d
     h = (x,d,model)   -> model.C*x + model.Dd*d
-    nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 1, p=linmodel1, solver=nothing)
+    nonlinmodel = NonLinModel(f, h, Ts, 2, 2, 2, 1, p=linmodel1, solver=nothing)
 
     nmpc1 = NonLinMPC(nonlinmodel, Hp=15)
     @test isa(nmpc1.estim, UnscentedKalmanFilter)
@@ -946,7 +946,7 @@ end
     @test_nowarn repr(nmpc20) # printing SecondOrder backends, for coverage
 
     linmodel2 = LinModel{Float32}(linmodel1.A, linmodel1.Bu, linmodel1.C, linmodel1.Bd, linmodel1.Dd, Ts)
-    nonlinmodel2 = NonLinModel{Float32}(f, h, Ts, 2, 4, 2, 1, solver=nothing, p=linmodel2)
+    nonlinmodel2 = NonLinModel{Float32}(f, h, Ts, 2, 2, 2, 1, solver=nothing, p=linmodel2)
     nmpc15  = NonLinMPC(nonlinmodel2, Hp=15)
     @test isa(nmpc15, NonLinMPC{Float32})
     @test isa(nmpc15.estim, UnscentedKalmanFilter{Float32})
@@ -1256,7 +1256,7 @@ end
     dae = NonLinModelDAE(fq!, h!, 1000.0, 1, 1, 1, 1, 1; p, xs_0, as_0)
 
     transcription = TrapezoidalCollocation(f_threads=true, h_threads=false)
-    nmpc = NonLinMPC(dae; Hp=100, Hc=1, He=2, Nwt=[0.0], transcription)
+    nmpc = NonLinMPC(dae; Hp=100, Hc=1, He=2, Nwt=[0.0], Wu=zeros(2, 1), transcription) # Wu for coverage
     preparestate!(nmpc, [0.0], [0.0])
     u = moveinput!(nmpc, [Kp], [0.0])
     @test u ≈ [1.0] atol=5e-2
@@ -1457,60 +1457,60 @@ end
     setconstraint!(nmpc_lin, c_ymin=[1.0,1.1], c_ymax=[1.2,1.3])
     @test -nmpc_lin.con.A_Ymin[:, end] ≈ [1.0,1.1]
     @test -nmpc_lin.con.A_Ymax[:, end] ≈ [1.2,1.3]
-    setconstraint!(nmpc_lin, x̂min=[-21,-22,-23,-24,-25,-26], x̂max=[21,22,23,24,25,26])
-    @test nmpc_lin.con.x̂0min ≈ [-21,-22,-23,-24,-25,-26]
-    @test nmpc_lin.con.x̂0max ≈ [21,22,23,24,25,26]
+    setconstraint!(nmpc_lin, x̂min=[-21,-22,-23,-24], x̂max=[21,22,23,24])
+    @test nmpc_lin.con.x̂0min ≈ [-21,-22,-23,-24]
+    @test nmpc_lin.con.x̂0max ≈ [21,22,23,24]
     setconstraint!(nmpc_lin, 
-        c_x̂min=[0.21,0.22,0.23,0.24,0.25,0.26], 
-        c_x̂max=[0.31,0.32,0.33,0.34,0.35,0.36]
+        c_x̂min=[0.21,0.22,0.23,0.24], 
+        c_x̂max=[0.31,0.32,0.33,0.34]
     )
-    @test -nmpc_lin.con.A_x̂min[:, end] ≈ [0.21,0.22,0.23,0.24,0.25,0.26]
-    @test -nmpc_lin.con.A_x̂max[:, end] ≈ [0.31,0.32,0.33,0.34,0.35,0.36]
+    @test -nmpc_lin.con.A_x̂min[:, end] ≈ [0.21,0.22,0.23,0.24]
+    @test -nmpc_lin.con.A_x̂max[:, end] ≈ [0.31,0.32,0.33,0.34]
 
     f = (x,u,d,_) -> linmodel1.A*x + linmodel1.Bu*u + linmodel1.Bd*d
     h = (x,d,_)   -> linmodel1.C*x + linmodel1.Dd*d
-    nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 1, solver=nothing)
-    nmpc = NonLinMPC(nonlinmodel, Hp=1, Hc=1)
+    nonlinmodel = NonLinModel(f, h, Ts, 2, 2, 2, 1, solver=nothing)
+    nmpc_ms = NonLinMPC(nonlinmodel, Hp=1, Hc=1)
 
-    setconstraint!(nmpc, umin=[-5, -9.9], umax=[100,99])
-    @test nmpc.con.U0min ≈ [-5, -9.9]
-    @test nmpc.con.U0max ≈ [100,99]
-    setconstraint!(nmpc, Δumin=[-5,-10], Δumax=[6,11])
-    @test nmpc.con.ΔUmin ≈ [-5,-10]
-    @test nmpc.con.ΔUmax ≈ [6,11]
-    setconstraint!(nmpc, ymin=[-6, -11],ymax=[55, 35])
-    @test nmpc.con.Y0min ≈ [-6,-11]
-    @test nmpc.con.Y0max ≈ [55,35]
-    setconstraint!(nmpc, x̂min=[-21,-22,-23,-24,-25,-26], x̂max=[21,22,23,24,25,26])
-    @test nmpc.con.x̂0min ≈ [-21,-22,-23,-24,-25,-26]
-    @test nmpc.con.x̂0max ≈ [21,22,23,24,25,26]
+    setconstraint!(nmpc_ms, umin=[-5, -9.9], umax=[100,99])
+    @test nmpc_ms.con.U0min ≈ [-5, -9.9]
+    @test nmpc_ms.con.U0max ≈ [100,99]
+    setconstraint!(nmpc_ms, Δumin=[-5,-10], Δumax=[6,11])
+    @test nmpc_ms.con.ΔUmin ≈ [-5,-10]
+    @test nmpc_ms.con.ΔUmax ≈ [6,11]
+    setconstraint!(nmpc_ms, ymin=[-6, -11],ymax=[55, 35])
+    @test nmpc_ms.con.Y0min ≈ [-6,-11]
+    @test nmpc_ms.con.Y0max ≈ [55,35]
+    setconstraint!(nmpc_ms, x̂min=[-21,-22,-23,-24], x̂max=[21,22,23,24])
+    @test nmpc_ms.con.x̂0min ≈ [-21,-22,-23,-24]
+    @test nmpc_ms.con.x̂0max ≈ [21,22,23,24]
 
-    setconstraint!(nmpc, c_umin=[0.01,0.02], c_umax=[0.03,0.04])
-    @test -nmpc.con.A_Umin[:, end] ≈ [0.01,0.02]
-    @test -nmpc.con.A_Umax[:, end] ≈ [0.03,0.04]
-    setconstraint!(nmpc, c_Δumin=[0.05,0.06], c_Δumax=[0.07,0.08])
-    @test -nmpc.con.A_ΔUmin[:, end] ≈ [0.05,0.06]
-    @test -nmpc.con.A_ΔUmax[:, end] ≈ [0.07,0.08]
-    setconstraint!(nmpc, c_ymin=[1.00,1.01], c_ymax=[1.02,1.03])
-    @test -nmpc.con.A_Ymin ≈ zeros(0,9)
-    @test -nmpc.con.A_Ymax ≈ zeros(0,9)
-    @test nmpc.con.C_ymin ≈ [1.00,1.01]
-    @test nmpc.con.C_ymax ≈ [1.02,1.03]
-    setconstraint!(nmpc, 
-        c_x̂min=[0.21,0.22,0.23,0.24,0.25,0.26], 
-        c_x̂max=[0.31,0.32,0.33,0.34,0.35,0.36]
+    setconstraint!(nmpc_ms, c_umin=[0.01,0.02], c_umax=[0.03,0.04])
+    @test -nmpc_ms.con.A_Umin[:, end] ≈ [0.01,0.02]
+    @test -nmpc_ms.con.A_Umax[:, end] ≈ [0.03,0.04]
+    setconstraint!(nmpc_ms, c_Δumin=[0.05,0.06], c_Δumax=[0.07,0.08])
+    @test -nmpc_ms.con.A_ΔUmin[:, end] ≈ [0.05,0.06]
+    @test -nmpc_ms.con.A_ΔUmax[:, end] ≈ [0.07,0.08]
+    setconstraint!(nmpc_ms, c_ymin=[1.00,1.01], c_ymax=[1.02,1.03])
+    @test -nmpc_ms.con.A_Ymin ≈ zeros(0,7)
+    @test -nmpc_ms.con.A_Ymax ≈ zeros(0,7)
+    @test nmpc_ms.con.C_ymin ≈ [1.00,1.01]
+    @test nmpc_ms.con.C_ymax ≈ [1.02,1.03]
+    setconstraint!(nmpc_ms, 
+        c_x̂min=[0.21,0.22,0.23,0.24], 
+        c_x̂max=[0.31,0.32,0.33,0.34]
     )
-    @test nmpc.con.c_x̂min ≈ [0.21,0.22,0.23,0.24,0.25,0.26]
-    @test nmpc.con.c_x̂max ≈ [0.31,0.32,0.33,0.34,0.35,0.36]
+    @test nmpc_ms.con.c_x̂min ≈ [0.21,0.22,0.23,0.24]
+    @test nmpc_ms.con.c_x̂max ≈ [0.31,0.32,0.33,0.34]
 
     nmpc_ss = NonLinMPC(nonlinmodel, Hp=1, Hc=1, transcription=SingleShooting())
     
     setconstraint!(nmpc_ss, ymin=[-6, -11],ymax=[55, 35])
     @test nmpc_ss.con.Y0min ≈ [-6,-11]
     @test nmpc_ss.con.Y0max ≈ [55,35]
-    setconstraint!(nmpc_ss, x̂min=[-21,-22,-23,-24,-25,-26], x̂max=[21,22,23,24,25,26])
-    @test nmpc_ss.con.x̂0min ≈ [-21,-22,-23,-24,-25,-26]
-    @test nmpc_ss.con.x̂0max ≈ [21,22,23,24,25,26]
+    setconstraint!(nmpc_ss, x̂min=[-21,-22,-23,-24], x̂max=[21,22,23,24])
+    @test nmpc_ss.con.x̂0min ≈ [-21,-22,-23,-24]
+    @test nmpc_ss.con.x̂0max ≈ [21,22,23,24]
 
     setconstraint!(nmpc_ss, c_ymin=[1.00,1.01], c_ymax=[1.02,1.03])
     @test -nmpc_ss.con.A_Ymin ≈ zeros(0,3)
@@ -1518,13 +1518,13 @@ end
     @test nmpc_ss.con.C_ymin ≈ [1.00,1.01]
     @test nmpc_ss.con.C_ymax ≈ [1.02,1.03]
     setconstraint!(nmpc_ss, 
-        c_x̂min=[0.21,0.22,0.23,0.24,0.25,0.26], 
-        c_x̂max=[0.31,0.32,0.33,0.34,0.35,0.36]
+        c_x̂min=[0.21,0.22,0.23,0.24], 
+        c_x̂max=[0.31,0.32,0.33,0.34]
     )
-    @test -nmpc_lin.con.A_x̂min[:, end] ≈ [0.21,0.22,0.23,0.24,0.25,0.26]
-    @test -nmpc_lin.con.A_x̂max[:, end] ≈ [0.31,0.32,0.33,0.34,0.35,0.36]
-    @test nmpc_ss.con.c_x̂min ≈ [0.21,0.22,0.23,0.24,0.25,0.26]
-    @test nmpc_ss.con.c_x̂max ≈ [0.31,0.32,0.33,0.34,0.35,0.36]
+    @test -nmpc_lin.con.A_x̂min[:, end] ≈ [0.21,0.22,0.23,0.24]
+    @test -nmpc_lin.con.A_x̂max[:, end] ≈ [0.31,0.32,0.33,0.34]
+    @test nmpc_ss.con.c_x̂min ≈ [0.21,0.22,0.23,0.24]
+    @test nmpc_ss.con.c_x̂max ≈ [0.31,0.32,0.33,0.34]
 
 end
 
@@ -1802,7 +1802,7 @@ end
     linmodel = setop!(LinModel(sys,Ts,i_d=[3]), uop=[10,50], yop=[50,30], dop=[20])
     f = (x,u,d,_) -> linmodel.A*x + linmodel.Bu*u + linmodel.Bd*d
     h = (x,d,_)   -> linmodel.C*x + linmodel.Dd*d
-    nonlinmodel = NonLinModel(f, h, Ts, 2, 4, 2, 1, solver=nothing)
+    nonlinmodel = NonLinModel(f, h, Ts, 2, 2, 2, 1, solver=nothing)
     nonlinmodel = setop!(nonlinmodel, uop=[10,50], yop=[50,30], dop=[20])
     optim = JuMP.Model(optimizer_with_attributes(Ipopt.Optimizer, "sb"=>"yes"))
     linmpc = LinMPC(KalmanFilter(linmodel), Hp=15, optim=optim)

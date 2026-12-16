@@ -114,13 +114,13 @@ function InternalModel(
 ) where {NT<:Real, SM<:SimModel{NT}}
     stoch_ym = minreal(ss(stoch_ym))
     if iscontinuous(stoch_ym)
-        stoch_ym = c2d(stoch_ym, model.Ts, :tustin)
+        stoch_ym = c2d(stoch_ym, model.Ts, :foh)
     else
         if !(stoch_ym.Ts ≈ model.Ts) 
             @info "InternalModel: resampling stochastic model from Ts = $(stoch_ym.Ts) to "*
                   "$(model.Ts) s..."
-            stoch_ym_c = d2c(stoch_ym, :tustin)
-            stoch_ym   = c2d(stoch_ym_c, model.Ts, :tustin)
+            stoch_ym_c = d2c(stoch_ym, :foh)
+            stoch_ym   = c2d(stoch_ym_c, model.Ts, :foh)
         end
     end
     return InternalModel{NT}(model, i_ym, stoch_ym.A, stoch_ym.B, stoch_ym.C, stoch_ym.D)

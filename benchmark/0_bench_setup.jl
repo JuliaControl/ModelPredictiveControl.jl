@@ -15,7 +15,7 @@ function h_lin!(y, x, d, p)
     return nothing
 end
 linmodel = setop!(LinModel(sys, Ts, i_d=[3]), uop=[10, 50], yop=[50, 30], dop=[5])
-nonlinmodel = NonLinModel(f_lin!, h_lin!, Ts, 2, 4, 2, 1, p=linmodel, solver=nothing)
+nonlinmodel = NonLinModel(f_lin!, h_lin!, Ts, 2, 2, 2, 1, p=linmodel, solver=nothing)
 nonlinmodel = setop!(nonlinmodel, uop=[10, 50], yop=[50, 30], dop=[5])
 u, d, y = [10, 50], [5], [50, 30]
 nonlinmodel_c = NonLinModel(

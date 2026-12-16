@@ -124,7 +124,7 @@ LinModel with a sample time Ts = 0.1 s:
     \end{aligned}
     ```
     Continuous dynamics are internally discretized using [`c2d`](@extref ControlSystemsBase.c2d)
-    and `:zoh` for manipulated inputs, and `:tustin`, for measured disturbances. Lastly, if
+    and `:zoh` for manipulated inputs, and `:foh`, for measured disturbances. Lastly, if
     `sys` is discrete and the provided argument `Ts ≠ sys.Ts`, the system is resampled by
     using the aforementioned discretization methods.
 
@@ -179,16 +179,16 @@ function LinModel(
     if iscontinuous(sys)
         isnothing(Ts) && error("Sample time Ts must be specified if sys is continuous")
         # manipulated inputs : zero-order hold discretization 
-        sysu_dis = c2d(sysu,Ts,:zoh)
-        # measured disturbances : tustin discretization (continuous signals with ADCs)
-        sysd_dis = c2d(sysd,Ts,:tustin)
+        sysu_dis = c2d(sysu,Ts, :zoh)
+        # measured disturbances : first-order hold (continuous signals with ADCs)
+        sysd_dis = c2d(sysd,Ts, :foh)
     else
         if !isnothing(Ts) && !(Ts ≈ sys.Ts)
             @info "LinModel: resampling linear model from Ts = $(sys.Ts) to $Ts s..."
             sysu = d2c(sysu, :zoh)
-            sysd = d2c(sysd, :tustin)
+            sysd = d2c(sysd, :foh)
             sysu_dis = c2d(sysu, Ts, :zoh)
-            sysd_dis = c2d(sysd, Ts, :tustin)
+            sysd_dis = c2d(sysd, Ts, :foh)
         else
             Ts = sys.Ts
             sysu_dis = sysu
