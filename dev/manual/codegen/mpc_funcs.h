@@ -61,6 +61,7 @@ extern DAQPWorkspace daqp_work;
 #define N_DISTURBANCE_BASE 1
 #define N_DISTURBANCE 1
 #define N_CONTROL_PREV 2
+#define N_EQUALITY 0
 #define N_AFFINE_PARAMETER 0
 #define N_AFFINE_PARAMETER_BASE 0
 #define N_CONTROL 2
