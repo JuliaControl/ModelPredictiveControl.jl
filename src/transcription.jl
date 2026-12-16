@@ -236,7 +236,9 @@ transcription method.
     the left limit values ``\mathbf{â_0}``, while the variables in the ``\mathbf{Ā}`` vector
     are for the the `fq!` function. From a collocation perspective, the ``\mathbf{a^+}``
     vectors correspond to the left endpoints of the trapezoids, and ``\mathbf{â_0}``, the
-    right endpoints.
+    right endpoints. Recall that a `h`th order hold discretizes the manipulated input
+    ``\mathbf{u}``, while the measured disturbance ``\mathbf{d}`` always uses a first-order
+    hold or piecewise linear patterns.
 
     Note that the stochastic model of the unmeasured disturbances is strictly linear and
     discrete-time, as described in [`ModelPredictiveControl.init_estimstoch`](@ref). 
