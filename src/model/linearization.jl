@@ -137,14 +137,15 @@ julia> linmodel.A
 
 # Extended Help
 !!! details "Extended Help"
-    With the nonlinear state-space model:
+    Linearization of [`NonLinModel`](@ref) follows a discretization-then-linearization
+    methodology. Its discrete state-space functions are:
     ```math
     \begin{aligned}
         \mathbf{x}(k+1) &= \mathbf{f}\Big(\mathbf{x}(k), \mathbf{u}(k), \mathbf{d}(k), \mathbf{p}\Big)  \\
         \mathbf{y}(k)   &= \mathbf{h}\Big(\mathbf{x}(k), \mathbf{d}(k), \mathbf{p}\Big)
     \end{aligned}
     ```
-    its linearization at the operating point ``\mathbf{x_{op}, u_{op}, d_{op}}`` is:
+    Its linearization at the operating point ``\mathbf{x_{op}, u_{op}, d_{op}}`` is:
     ```math
     \begin{aligned}
         \mathbf{x_0}(k+1) &≈ \mathbf{A x_0}(k) + \mathbf{B_u u_0}(k) + \mathbf{B_d d_0}(k)  
@@ -172,10 +173,22 @@ julia> linmodel.A
     ```
     Notice that ``\mathbf{f_{op} - x_{op} = 0}`` if the point is an equilibrium. A zero-
     order hold discretizes all the inputs since otherwise it would be non-causal. The
-    equations are similar if the nonlinear model has nonzero operating points. 
+    equations are similar if the nonlinear model has nonzero operating points.
 
-    Automatic differentiation (AD) allows exact Jacobians. The [`NonLinModel`](@ref) `f` and
-    `h` functions must be compatible with this feature though. See [`JuMP` documentation](@extref JuMP Common-mistakes-when-writing-a-user-defined-operator)
+    For [`NonLinModelDAE`](@ref), it follows a linearization-then-discretization strategy:
+
+    1. Extract a consistent algebraic vector ``\mathbf{a}`` by solving ``\mathbf{0 = q(x,a,u,d,p)`` 
+    2. Linearize the continuous-time system by computing the Jacobians at the operating points
+    3. Eliminate the algebraic equation with array division
+    4. Discretize the systems using [`c2d`](@extref ControlSystemsBase.c2d) and `:zoh`
+
+    This approach only works if the DAE is index-1 locally, because of the array division 
+    (``\mathbf{\frac{∂q}{∂a}}`` is non-singular). This also generally differs from
+    discretize-then-linearize, but is more efficient for DAEs since the algebraic equations
+    is solved only once at the operating points.
+
+    Automatic differentiation (AD) allows exact Jacobians. The `f`, `fq` and `h` functions
+    must be compatible with this feature though. See [`JuMP` documentation](@extref JuMP Common-mistakes-when-writing-a-user-defined-operator)
     for common mistakes when writing these functions.
 """
 function linearize(model::SimModel{NT}; kwargs...) where NT<:Real
@@ -192,36 +205,7 @@ function linearize(model::SimModel{NT}; kwargs...) where NT<:Real
     linmodel.dname .= model.dname
     return linearize!(linmodel, model; kwargs...)
 end
-#=
-function linearize_dae(
-    model::SimModelDAE{NT};
-    x=(model.buffer.x .= model.x0 .+ model.xop),
-    u=model.uop,
-    d=model.dop
-) where NT<:Real
-    nx, nu, nd, ny = model.nx, model.nu, model.nd, model.ny
 
-    x0 = x .- model.xop
-    u0 = u .- model.uop
-    d0 = d .- model.dop
-    
-    A  = Matrix{NT}(undef, nx, nx)
-    Bu = Matrix{NT}(undef, nx, nu)
-    C  = Matrix{NT}(undef, ny, nx)
-    Bd = Matrix{NT}(undef, nx, nd)
-    Dd = Matrix{NT}(undef, ny, nd)
-    linmodel = LinModel{NT}(A, Bu, C, Bd, Dd, model.Ts, model.unit)
-    linearize_core!(linmodel, model, x0, u0, d0)
-    linmodel.xop .= x
-    linmodel.uop .= u
-    linmodel.dop .= d
-    linmodel.xname .= model.xname
-    linmodel.uname .= model.uname
-    linmodel.yname .= model.yname
-    linmodel.dname .= model.dname
-    return linmodel
-end
-=#
 """
     linearize!(linmodel::LinModel, model::SimModelODE; <keyword arguments>) -> linmodel
 
@@ -287,7 +271,7 @@ function linearize_core!(linmodel::LinModel, model::SimModelODE, x0, u0, d0)
     return nothing
 end
 
-"Compute the continuous linearization of a differential-algebraic simulation model."
+"Compute the same for DAEs, using array division and linear system discretization."
 function linearize_core!(
     linmodel::LinModel{NT}, model::SimModelDAE, x0, u0, d0
 ) where {NT<:Real}
