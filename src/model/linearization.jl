@@ -5,7 +5,8 @@
 
 Return `linfunc!` function that computes Jacobians of `f!` and `h!` functions.
 
-The function has the following signature: 
+The linearization function for ordinary differential equation (DAE) systems compute the 
+Jacobians of the discrete-time system. The function has the following signature: 
 ```
     linfunc!(xnext, y, A, Bu, C, Bd, Dd, backend, x, u, d, cst_x, cst_u, cst_d) -> nothing
 ```
@@ -59,8 +60,57 @@ function get_linearization_func(
 end
 
 
+"""
+    get_dae_linearization_func(NT, fq!, h!, nx, na, nu, nd, ny, p, backend) -> linfunc!
+
+Return `linfunc!` function that computes Jacobians of `fq!` and `h!` functions of DAEs.
+
+The linearization function for differential-algebraic equation (DAE) systems compute the 
+Jacobians of the continuous-time system. It has the following signature: 
+```
+    linfunc!(outputs_fq, outputs_h, ∇fq, ∇h, backend, args_fq, args_h) -> nothing
+```
+and it should modifies in-place all the arguments before `backend`. The `backend` argument
+is an `AbstractADType` object from `DifferentiationInterface`.
+"""
+function get_dae_linearization_func(
+    NT, fq!::FQ, h!::H, nx, na, nu, nd, ny, p, backend
+) where {FQ<:Function, H<:Function}
+    ix_fq = 1:nx
+    ia_fq = (nx + 1):(nx + na)
+    iu_fq = (nx + na + 1):(nx + na + nu)
+    id_fq = (nx + na + nu + 1):(nx + na + nu + nd)
+    function fq_args!(outputs, args)
+        arg_x, arg_a = @views args[ix_fq], args[ia_fq]
+        arg_u, arg_d = @views args[iu_fq], args[id_fq]
+        out_ẋ, out_q = @views outputs[ix_fq], outputs[ia_fq]
+        fq!(out_ẋ, out_q, arg_x, arg_a, arg_u, arg_d, p)
+        return nothing
+    end
+    ix_h = 1:nx
+    ia_h = (nx + 1):(nx + na)
+    id_h = (nx + na + 1):(nx + na + nd)
+    function h_args!(outputs, args)
+        arg_x, arg_a, arg_d = @views args[ix_h], args[ia_h], args[id_h]
+        h!(outputs, arg_x, arg_a, arg_d, p)
+        return nothing
+    end
+    strict = Val(true)
+    outputs_fq, outputs_h = zeros(NT, nx + na), zeros(NT, ny)
+    args_fq, args_h = zeros(NT, nx + na + nu + nd), zeros(NT, nx + na + nd)
+    ∇fq, ∇h = zeros(NT, nx + na, nx + na + nu + nd), zeros(NT, ny, nx + na + nd)
+    fq_prep = prepare_jacobian(fq_args!, outputs_fq, backend, args_fq; strict)
+    h_prep = prepare_jacobian(h_args!, outputs_h, backend, args_h; strict)
+    function linfunc!(outputs_fq, outputs_h, ∇fq, ∇h, backend, args_fq, args_h)
+        jacobian!(fq_args!, outputs_fq, ∇fq, fq_prep, backend, args_fq)
+        jacobian!(h_args!, outputs_h, ∇h, h_prep, backend, args_h)
+        return nothing
+    end
+    return linfunc!
+end
+
 @doc raw"""
-    linearize(model::SimModelODE; x=model.x0+model.xop, u=model.uop, d=model.dop) -> linmodel
+    linearize(model::SimModel; x=model.x0+model.xop, u=model.uop, d=model.dop) -> linmodel
 
 Linearize `model` at the operating points `x`, `u`, `d` and return the [`LinModel`](@ref).
 
@@ -128,7 +178,7 @@ julia> linmodel.A
     `h` functions must be compatible with this feature though. See [`JuMP` documentation](@extref JuMP Common-mistakes-when-writing-a-user-defined-operator)
     for common mistakes when writing these functions.
 """
-function linearize(model::SimModelODE{NT}; kwargs...) where NT<:Real
+function linearize(model::SimModel{NT}; kwargs...) where NT<:Real
     nu, nx, ny, nd = model.nu, model.nx, model.ny, model.nd
     A  = Matrix{NT}(undef, nx, nx)
     Bu = Matrix{NT}(undef, nx, nu) 
@@ -142,7 +192,7 @@ function linearize(model::SimModelODE{NT}; kwargs...) where NT<:Real
     linmodel.dname .= model.dname
     return linearize!(linmodel, model; kwargs...)
 end
-
+#=
 function linearize_dae(
     model::SimModelDAE{NT};
     x=(model.buffer.x .= model.x0 .+ model.xop),
@@ -171,7 +221,7 @@ function linearize_dae(
     linmodel.dname .= model.dname
     return linmodel
 end
-
+=#
 """
     linearize!(linmodel::LinModel, model::SimModelODE; <keyword arguments>) -> linmodel
 
@@ -194,7 +244,7 @@ julia> linearize!(linmodel, model, x=[20.0], u=[0.0]); linmodel.A
 ```
 """
 function linearize!(
-    linmodel::LinModel, model::SimModelODE; 
+    linmodel::LinModel, model::SimModel; 
     x = (model.buffer.x .= model.x0 .+ model.xop), u = model.uop, d = model.dop
 )
     nonlinmodel = model
@@ -260,48 +310,22 @@ function linearize_core!(
     iu_fq = (nx + na + 1):(nx + na + nu)
     id_fq = (nx + na + nu + 1):(nx + na + nu + nd)
     outputs_fq, args_fq = [ẋ0; q0], [x0; a0; u0; d0]
-    function fq_args!(outputs_fq, args_fq)
-        arg_x, arg_a = @views args_fq[ix_fq], args_fq[ia_fq]
-        arg_u, arg_d = @views args_fq[iu_fq], args_fq[id_fq]
-        out_ẋ, out_q = @views outputs_fq[ix_fq], outputs_fq[ia_fq]
-        model.fq!(out_ẋ, out_q, arg_x, arg_a, arg_u, arg_d, model.p)
-        return nothing
-    end
     ix_h = (1):(nx)
     ia_h = (nx + 1):(nx + na)
     id_h = (nx + na + 1):(nx + na + nd)
     outputs_h, args_h = y0, [x0; a0; d0]
-    function h_args!(outputs_h, args_h)
-        arg_x, arg_a, arg_d = @views args_h[ix_h], args_h[ia_h], args_h[id_h]
-        out_y = outputs_h
-        model.h!(out_y, arg_x, arg_a, arg_d, model.p)
-        return nothing
-    end
-    backend = model.jacobian
-    strict = Val(true)    
     ∂f_∂x, ∂f_∂a, ∂f_∂d = zeros(NT, nx, nx), zeros(NT, nx, na), zeros(NT, nx, nd)
     ∂q_∂x, ∂q_∂a, ∂q_∂d = zeros(NT, na, nx), zeros(NT, na, na), zeros(NT, na, nd)
     ∂h_∂x, ∂h_∂a, ∂h_∂d = zeros(NT, ny, nx), zeros(NT, ny, na), zeros(NT, ny, nd)
     ∂f_∂u, ∂q_∂u = zeros(NT, nx, nu), zeros(NT, na, nu)
     ∇fq, ∇h = zeros(NT, nx + na, nx + na + nu + nd), zeros(NT, ny, nx + na + nd)
-
-    fq_args_prep = prepare_jacobian(fq_args!, outputs_fq, backend, args_fq; strict)
-    h_args_prep  = prepare_jacobian(h_args!,  outputs_h,  backend, args_h;  strict)
-    function linfunc!(outputs_fq, outputs_h, ∇fq, ∇h, backend, args_fq, args_h)
-        # all the arguments before `backend` are mutated in this function
-        jacobian!(fq_args!, outputs_fq, ∇fq, fq_args_prep, backend, args_fq)
-        jacobian!(h_args!,  outputs_h,  ∇h,  h_args_prep,  backend, args_h)
-        return nothing
-    end
-    linfunc!(outputs_fq, outputs_h, ∇fq, ∇h, backend, args_fq, args_h)
-    
+    model.linfunc!(outputs_fq, outputs_h, ∇fq, ∇h, model.jacobian, args_fq, args_h)
     # --- continuous-time fop and yop operating points ---
     model.fq!(ẋ0, q0, x0, a0, u0, d0, model.p)
     ẋ0 .+= model.fop                    # continuous-time: ẋ0 = f(x0,a0,u0,d0) + fop                      
     model.h!(y0, x0, a0, d0, model.p)   # continuous-time: y0 = h(x0,a0,u0,d0)
     ẋ, y = ẋ0, y0                       # continuous-time: ẋ0 = ẋ
     y0 .+= model.yop                    # continuous-time: y  = y0 + yop
-
     # --- extracting the sub-matrices ---
     ∂f_∂x .= @views ∇fq[ix_fq, ix_fq]
     ∂f_∂a .= @views ∇fq[ix_fq, ia_fq]
@@ -319,16 +343,13 @@ function linearize_core!(
     B = zeros(NT, nx, nu + nd + 1) # the last column is fop
     C = zeros(NT, ny, nx)
     D = zeros(NT, ny, nu + nd + 1) # the last column is not used
-
     Bu  = @views B[:, 1:nu]
     Bd  = @views B[:, (nu + 1):(nu + nd)]
     Dd  = @views D[:, (nu + 1):(nu + nd)]
     fop = @views B[:, end]
-    
     ∂a_∂x = ∂q_∂a \ ∂q_∂x
     ∂a_∂u = ∂q_∂a \ ∂q_∂u
     ∂a_∂d = ∂q_∂a \ ∂q_∂d
-
     A   .= ∂f_∂x .- ∂f_∂a * ∂a_∂x
     Bu  .= ∂f_∂u .- ∂f_∂a * ∂a_∂u
     Bd  .= ∂f_∂d .- ∂f_∂a * ∂a_∂d
@@ -337,7 +358,7 @@ function linearize_core!(
     fop .= ẋ
     # --- discretizing the linear continuous-time model ---
     sys = ss(A, B, C, D)
-    sys_dis = c2d(sys, model.Ts, :zoh)
+    sys_dis = c2d(sys, model.Ts, :zoh) # ZOH only (like ODE linearization)
     # --- extract discrete state-space matrices ---
     linmodel.A   .= @views sys_dis.A
     linmodel.Bu  .= @views sys_dis.B[:, 1:nu]

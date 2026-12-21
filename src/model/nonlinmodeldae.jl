@@ -10,6 +10,7 @@ struct NonLinModelDAE{
     FQ <:Function,
     H <:Function, 
     PT<:Any, 
+    LF<:Function
 } <: SimModelDAE{NT}
     x0::Vector{NT}
     a0::Vector{NT}
@@ -20,6 +21,7 @@ struct NonLinModelDAE{
     optim_output::JMO
     jacobian::JB
     hessian::HB
+    linfunc!::LF
     force∇geq::Vector{Bool}
     force∇q::Vector{Bool}
     Z::Vector{NT}
@@ -68,7 +70,7 @@ struct NonLinModelDAE{
         as_0,
         transcription::TM, 
         optim_state::JMS, optim_output::JMO,
-        jacobian::JB, hessian::HB,
+        jacobian::JB, hessian::HB, linfunc!::LF,
         unit="s"
     ) where {
             NT<:Real, 
@@ -79,7 +81,8 @@ struct NonLinModelDAE{
             HB<:Union{AbstractADType, Nothing},
             FQ<:Function,
             H<:Function, 
-            PT<:Any
+            PT<:Any,
+            LF<:Function
         }
         Ts > 0 || error("Sampling time Ts must be positive")
         uop = zeros(NT, nu)
@@ -108,11 +111,11 @@ struct NonLinModelDAE{
         # force computation of derivatives for the first NLP iteration:
         force∇q, force∇geq = [true], [true]
         buffer = SimModelBuffer{NT}(nu, nx, ny, nd, 0, na)
-        model = new{NT, TM, JMS, JMO, JB, HB, FQ, H, PT}(
+        model = new{NT, TM, JMS, JMO, JB, HB, FQ, H, PT, LF}(
             x0, a0,
             transcription,
             optim_state, optim_output, 
-            jacobian, hessian,
+            jacobian, hessian, linfunc!,
             force∇q, force∇geq,
             Z,
             fq!, h!,
@@ -258,9 +261,12 @@ function NonLinModelDAE{NT}(
 ) where {NT<:Real}
     fq!, h! = get_mutating_functions_dae(NT, fq, h)
     hessian = validate_hessian(hessian, DEFAULT_NONLINDAE_HESSIAN)
+    linfunc! = get_dae_linearization_func(
+        NT, fq!, h!, nx, na, nu, nd, ny, p, jacobian
+    )
     return NonLinModelDAE{NT}(
         fq!, h!, Ts, nu, nx, na, ny, nd, p, xs_0, as_0,
-        transcription, optim_state, optim_output, jacobian, hessian, unit
+        transcription, optim_state, optim_output, jacobian, hessian, linfunc!, unit
     )
 end
 
@@ -995,15 +1001,8 @@ end
 Linearize a [`NonLinModelDAE`](@ref) at `x`, `u`, and `d`, and return a discretized
 [`LinModel`](@ref). The model's `jacobian` backend computes the derivatives.
 
-The algebraic equation is eliminated from the continuous-time linearization before
-discretization. If ``q_a`` is nonsingular, the reduced state and output matrices are
-computed using array solves, for example ``A = f_x - f_a(q_a \ q_x)``.
-The continuous derivative at the operating point is discretized as a constant ZOH input
-and stored as the discrete `fop` offset.
+
 """
-function linearize(model::NonLinModelDAE{NT}; kwargs...) where NT<:Real
-    return linearize_dae(model; kwargs...)
-end
 
 """
     LinModel(model::NonLinModelDAE; kwargs...)
@@ -1011,3 +1010,12 @@ end
 Call [`linearize`](@ref) and return the resulting linear model.
 """
 LinModel(model::NonLinModelDAE; kwargs...) = linearize(model; kwargs...)
+
+
+#=
+The algebraic equation is eliminated from the continuous-time linearization before
+discretization. If ``q_a`` is nonsingular, the reduced state and output matrices are
+computed using array solves, for example ``A = f_x - f_a(q_a \ q_x)``.
+The continuous derivative at the operating point is discretized as a constant ZOH input
+and stored as the discrete `fop` offset.
+=#

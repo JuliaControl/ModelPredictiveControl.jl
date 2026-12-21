@@ -321,14 +321,6 @@ function validate_transcription(::NonLinModel{<:Real, <:EmptySolver}, ::Collocat
 end
 
 """
-    LinModel(model::NonLinModel; x=model.x0+model.xop, u=model.uop, d=model.dop)
-
-Call [`linearize(model; x, u, d)`](@ref) and return the resulting linear model.
-"""
-LinModel(model::NonLinModel; kwargs...) = linearize(model; kwargs...)
-
-
-"""
     f!(x0next, k̄, ui, di, model::NonLinModel, x0, u0, d0, u0next, d0next)
 
 Compute `x0next` using the [`DiffSolver`](@ref) in `model.solver` and `model.f!`.
