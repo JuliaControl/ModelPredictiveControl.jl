@@ -177,7 +177,7 @@ julia> linmodel.A
 
     For [`NonLinModelDAE`](@ref), it follows a linearization-then-discretization strategy:
 
-    1. Extract a consistent algebraic vector ``\mathbf{a}`` by solving ``\mathbf{0 = q(x,a,u,d,p)`` 
+    1. Extract a consistent algebraic vector ``\mathbf{a}`` by solving ``\mathbf{0 = q(x,a,u,d,p)}`` 
     2. Linearize the continuous-time system by computing the Jacobians at the operating points
     3. Eliminate the algebraic equation with array division
     4. Discretize the systems using [`c2d`](@extref ControlSystemsBase.c2d) and `:zoh`
