@@ -32,14 +32,10 @@ function get_linearization_func(
         return nothing
     end
     strict = Val(true)
-    xnext = zeros(NT, nx)
-    y = zeros(NT, ny)
-    args_f = zeros(NT, nx + nu + nd)
-    args_h = zeros(NT, nx + nd)
-    ∇f = zeros(NT, nx, nx + nu + nd)
-    ∇h = zeros(NT, ny, nx + nd)
-    k̄ = zeros(NT, nx*(solver.ni+1))
-    ui, di = zeros(NT, nu), zeros(NT, nd)
+    xnext, y = zeros(NT, nx), zeros(NT, ny)
+    args_f, args_h = zeros(NT, nx + nu + nd), zeros(NT, nx + nd)
+    ∇f, ∇h = zeros(NT, nx, nx + nu + nd), zeros(NT, ny, nx + nd)
+    k̄, ui, di = zeros(NT, nx*(solver.ni+1)), zeros(NT, nu), zeros(NT, nd)
     f_cache = (Cache(k̄), Cache(ui), Cache(di))
     f_prep = prepare_jacobian(f_arg!, xnext, backend, args_f, f_cache...; strict)
     h_prep = prepare_jacobian(h_args!, y, backend, args_h; strict)
