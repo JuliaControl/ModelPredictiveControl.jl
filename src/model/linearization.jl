@@ -334,11 +334,16 @@ function linearize_core!(
     ∂a_∂x = ∂q_∂a \ ∂q_∂x
     ∂a_∂u = ∂q_∂a \ ∂q_∂u
     ∂a_∂d = ∂q_∂a \ ∂q_∂d
-    A   .= ∂f_∂x .- ∂f_∂a * ∂a_∂x
-    Bu  .= ∂f_∂u .- ∂f_∂a * ∂a_∂u
-    Bd  .= ∂f_∂d .- ∂f_∂a * ∂a_∂d
-    C   .= ∂h_∂x .- ∂h_∂a * ∂a_∂x
-    Dd  .= ∂h_∂d .- ∂h_∂a * ∂a_∂d
+    A   .= ∂f_∂x
+    mul!(A,  ∂f_∂a, ∂a_∂x, -1, 1) # A  = ∂f_∂x - ∂f_∂a * ∂a_∂x
+    Bu  .= ∂f_∂u
+    mul!(Bu, ∂f_∂a, ∂a_∂u, -1, 1) # Bu = ∂f_∂u - ∂f_∂a * ∂a_∂u
+    Bd  .= ∂f_∂d
+    mul!(Bd, ∂f_∂a, ∂a_∂d, -1, 1) # Bd = ∂f_∂d - ∂f_∂a * ∂a_∂d
+    C   .= ∂h_∂x
+    mul!(C,  ∂h_∂a, ∂a_∂x, -1, 1) # C  = ∂h_∂x - ∂h_∂a * ∂a_∂x
+    Dd  .= ∂h_∂d
+    mul!(Dd, ∂h_∂a, ∂a_∂d, -1, 1) # Dd = ∂h_∂d - ∂h_∂a * ∂a_∂d
     fop .= ẋ
     # --- discretizing the linear continuous-time model ---
     sys = ss(A, B, C, D)
