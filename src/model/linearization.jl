@@ -242,8 +242,6 @@ function linearize_core!(
     linmodel::LinModel{NT}, model::SimModelDAE, x0, u0, d0
 ) where {NT<:Real}
     nx, na, nu, nd, ny = model.nx, model.na, model.nu, model.nd, model.ny
-
-   
     # --- root solving q(x,a,u,d,p) = 0 (consistent initial condition) ---
     if na > 0
         model.x0_optim .= x0
@@ -289,8 +287,13 @@ function linearize_core!(
 
     fq_args_prep = prepare_jacobian(fq_args!, outputs_fq, backend, args_fq; strict)
     h_args_prep  = prepare_jacobian(h_args!,  outputs_h,  backend, args_h;  strict)
-    jacobian!(fq_args!, outputs_fq, ∇fq, fq_args_prep, backend, args_fq)
-    jacobian!(h_args!,  outputs_h,  ∇h,  h_args_prep,  backend, args_h)
+    function linfunc!(outputs_fq, outputs_h, ∇fq, ∇h, backend, args_fq, args_h)
+        # all the arguments before `backend` are mutated in this function
+        jacobian!(fq_args!, outputs_fq, ∇fq, fq_args_prep, backend, args_fq)
+        jacobian!(h_args!,  outputs_h,  ∇h,  h_args_prep,  backend, args_h)
+        return nothing
+    end
+    linfunc!(outputs_fq, outputs_h, ∇fq, ∇h, backend, args_fq, args_h)
     
     # --- continuous-time fop and yop operating points ---
     model.fq!(ẋ0, q0, x0, a0, u0, d0, model.p)
@@ -311,7 +314,7 @@ function linearize_core!(
     ∂h_∂x .= @views  ∇h[ix_h, ix_h]
     ∂h_∂a .= @views  ∇h[ix_h, ia_h]
     ∂h_∂d .= @views  ∇h[ix_h, id_h]
-    # --- eliminating the algebraic equation with array division ---
+    # --- eliminating the algebraic equation ---
     A = zeros(NT, nx, nx)
     B = zeros(NT, nx, nu + nd + 1) # the last column is fop
     C = zeros(NT, ny, nx)
