@@ -149,9 +149,8 @@ function linearize_dae(
     u=model.uop,
     d=model.dop
 ) where NT<:Real
-    nx, na, nu, nd, ny = model.nx, model.na, model.nu, model.nd, model.ny
+    nx, nu, nd, ny = model.nx, model.nu, model.nd, model.ny
 
-    
     x0 = x .- model.xop
     u0 = u .- model.uop
     d0 = d .- model.dop
@@ -240,14 +239,14 @@ end
 
 "Compute the continuous linearization of a differential-algebraic simulation model."
 function linearize_core!(
-    linmodel::LinModel{NT}, model::SimModelDAE, ẋ0, u0, d0
+    linmodel::LinModel{NT}, model::SimModelDAE, x0, u0, d0
 ) where {NT<:Real}
     nx, na, nu, nd, ny = model.nx, model.na, model.nu, model.nd, model.ny
 
    
     # --- root solving q(x,a,u,d,p) = 0 (consistent initial condition) ---
     if na > 0
-        model.x0_optim .= ẋ0
+        model.x0_optim .= x0
         model.u0_optim .= u0
         model.d0_optim .= d0
         a0var = model.optim_output[:a0var]
@@ -262,7 +261,7 @@ function linearize_core!(
     ia_fq = (nx + 1):(nx + na)
     iu_fq = (nx + na + 1):(nx + na + nu)
     id_fq = (nx + na + nu + 1):(nx + na + nu + nd)
-    outputs_fq, args_fq = [ẋ0; q0], [ẋ0; a0; u0; d0]
+    outputs_fq, args_fq = [ẋ0; q0], [x0; a0; u0; d0]
     function fq_args!(outputs_fq, args_fq)
         arg_x, arg_a = @views args_fq[ix_fq], args_fq[ia_fq]
         arg_u, arg_d = @views args_fq[iu_fq], args_fq[id_fq]
@@ -273,7 +272,7 @@ function linearize_core!(
     ix_h = (1):(nx)
     ia_h = (nx + 1):(nx + na)
     id_h = (nx + na + 1):(nx + na + nd)
-    outputs_h, args_h = y0, [ẋ0; a0; d0]
+    outputs_h, args_h = y0, [x0; a0; d0]
     function h_args!(outputs_h, args_h)
         arg_x, arg_a, arg_d = @views args_h[ix_h], args_h[ia_h], args_h[id_h]
         out_y = outputs_h
@@ -294,11 +293,11 @@ function linearize_core!(
     jacobian!(h_args!,  outputs_h,  ∇h,  h_args_prep,  backend, args_h)
     
     # --- continuous-time fop and yop operating points ---
-    model.fq!(ẋ0, q0, ẋ0, a0, u0, d0, model.p)
+    model.fq!(ẋ0, q0, x0, a0, u0, d0, model.p)
     ẋ0 .+= model.fop                    # continuous-time: ẋ0 = f(x0,a0,u0,d0) + fop                      
-    model.h!(y0, ẋ0, a0, d0, model.p)   # continuous-time: y0 = h(x0,a0,u0,d0)
+    model.h!(y0, x0, a0, d0, model.p)   # continuous-time: y0 = h(x0,a0,u0,d0)
     ẋ, y = ẋ0, y0                       # continuous-time: ẋ0 = ẋ
-    y0 .=+ model.yop                    # continuous-time: y  = y0 + yop
+    y0 .+= model.yop                    # continuous-time: y  = y0 + yop
 
     # --- extracting the sub-matrices ---
     ∂f_∂x .= @views ∇fq[ix_fq, ix_fq]
@@ -312,7 +311,7 @@ function linearize_core!(
     ∂h_∂x .= @views  ∇h[ix_h, ix_h]
     ∂h_∂a .= @views  ∇h[ix_h, ia_h]
     ∂h_∂d .= @views  ∇h[ix_h, id_h]
-
+    # --- eliminating the algebraic equation with array division ---
     A = zeros(NT, nx, nx)
     B = zeros(NT, nx, nu + nd + 1) # the last column is fop
     C = zeros(NT, ny, nx)
@@ -322,7 +321,7 @@ function linearize_core!(
     Bd  = @views B[:, (nu + 1):(nu + nd)]
     Dd  = @views D[:, (nu + 1):(nu + nd)]
     fop = @views B[:, end]
-
+    
     ∂a_∂x = ∂q_∂a \ ∂q_∂x
     ∂a_∂u = ∂q_∂a \ ∂q_∂u
     ∂a_∂d = ∂q_∂a \ ∂q_∂d
@@ -342,8 +341,8 @@ function linearize_core!(
     linmodel.Bd  .= @views sys_dis.B[:, (nu + 1):(nu + nd)]
     linmodel.C   .= @views sys_dis.C
     linmodel.Dd  .= @views sys_dis.D[:, (nu + 1):(nu + nd)]
-    # --- esxtract discrete fop and yop operating points ---
-    linmodel.fop .= @views sys_dis.B[:, end]
+    # --- extract discrete fop and yop operating points ---
+    linmodel.fop .= @views sys_dis.B[:, end] .+ x0 .+ model.xop
     linmodel.yop .= y
     return nothing
 end
