@@ -23,7 +23,8 @@ function get_linearization_func(
     id_h = (nx + 1):(nx + nd)
     function f_arg!(xnext, args, k̄, ui, di)
         x, u, d = @views args[ix_f], args[iu_f], args[id_f]
-        return solver_f!(xnext, k̄, ui, di, f!, Ts, solver, x, u, d, u, d, p)
+        solver_f!(xnext, k̄, ui, di, f!, Ts, solver, x, u, d, u, d, p)
+        return nothing
     end
     function h_args!(y, args)
         x, d = @views args[ix_h], args[id_h]
