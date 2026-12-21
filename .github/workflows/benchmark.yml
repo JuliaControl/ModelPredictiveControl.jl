@@ -1,7 +1,10 @@
 name: Benchmark
 on:
-  pull_request:             # no need for pull_request_target and no permission required
-    branches: [ master ]
+  pull_request_target:
+    branches: [ main ]
+    types: [labeled, opened, synchronize, reopened]
+permissions:
+  pull-requests: write    # needed to post comments
 jobs:
   bench:
     runs-on: ubuntu-latest
