@@ -76,10 +76,13 @@ is an `AbstractADType` object from `DifferentiationInterface`.
 function get_dae_linearization_func(
     NT, fq!::FQ, h!::H, nx, na, nu, nd, ny, p, backend
 ) where {FQ<:Function, H<:Function}
-    ix_fq = 1:nx
+    ix_fq = (1):(nx)
+    ix_h  = (1):(nx)
     ia_fq = (nx + 1):(nx + na)
+    ia_h  = (nx + 1):(nx + na)
     iu_fq = (nx + na + 1):(nx + na + nu)
     id_fq = (nx + na + nu + 1):(nx + na + nu + nd)
+    id_h  = (nx + na + 1):(nx + na + nd)
     function fq_args!(outputs, args)
         arg_x, arg_a = @views args[ix_fq], args[ia_fq]
         arg_u, arg_d = @views args[iu_fq], args[id_fq]
@@ -87,9 +90,6 @@ function get_dae_linearization_func(
         fq!(out_ẋ, out_q, arg_x, arg_a, arg_u, arg_d, p)
         return nothing
     end
-    ix_h = 1:nx
-    ia_h = (nx + 1):(nx + na)
-    id_h = (nx + na + 1):(nx + na + nd)
     function h_args!(outputs, args)
         arg_x, arg_a, arg_d = @views args[ix_h], args[ia_h], args[id_h]
         h!(outputs, arg_x, arg_a, arg_d, p)
@@ -289,19 +289,8 @@ function linearize_core!(
     # --- linearization of the DAE model ---
     ẋ0, y0 = linmodel.buffer.x, linmodel.buffer.y
     q0 = model.buffer.a
-    ix_fq = (1):(nx)
-    ia_fq = (nx + 1):(nx + na)
-    iu_fq = (nx + na + 1):(nx + na + nu)
-    id_fq = (nx + na + nu + 1):(nx + na + nu + nd)
     outputs_fq, args_fq = [ẋ0; q0], [x0; a0; u0; d0]
-    ix_h = (1):(nx)
-    ia_h = (nx + 1):(nx + na)
-    id_h = (nx + na + 1):(nx + na + nd)
     outputs_h, args_h = y0, [x0; a0; d0]
-    ∂f_∂x, ∂f_∂a, ∂f_∂d = zeros(NT, nx, nx), zeros(NT, nx, na), zeros(NT, nx, nd)
-    ∂q_∂x, ∂q_∂a, ∂q_∂d = zeros(NT, na, nx), zeros(NT, na, na), zeros(NT, na, nd)
-    ∂h_∂x, ∂h_∂a, ∂h_∂d = zeros(NT, ny, nx), zeros(NT, ny, na), zeros(NT, ny, nd)
-    ∂f_∂u, ∂q_∂u = zeros(NT, nx, nu), zeros(NT, na, nu)
     ∇fq, ∇h = zeros(NT, nx + na, nx + na + nu + nd), zeros(NT, ny, nx + na + nd)
     model.linfunc!(outputs_fq, outputs_h, ∇fq, ∇h, model.jacobian, args_fq, args_h)
     # --- continuous-time fop and yop operating points ---
@@ -311,6 +300,17 @@ function linearize_core!(
     ẋ, y = ẋ0, y0                       # continuous-time: ẋ0 = ẋ
     y0 .+= model.yop                    # continuous-time: y  = y0 + yop
     # --- extracting the sub-matrices ---
+    ∂f_∂x, ∂f_∂a, ∂f_∂d = zeros(NT, nx, nx), zeros(NT, nx, na), zeros(NT, nx, nd)
+    ∂q_∂x, ∂q_∂a, ∂q_∂d = zeros(NT, na, nx), zeros(NT, na, na), zeros(NT, na, nd)
+    ∂h_∂x, ∂h_∂a, ∂h_∂d = zeros(NT, ny, nx), zeros(NT, ny, na), zeros(NT, ny, nd)
+    ∂f_∂u, ∂q_∂u        = zeros(NT, nx, nu), zeros(NT, na, nu)
+    ix_fq = (1):(nx)
+    ix_h  = (1):(nx)
+    ia_fq = (nx + 1):(nx + na)
+    ia_h  = (nx + 1):(nx + na)
+    iu_fq = (nx + na + 1):(nx + na + nu)
+    id_fq = (nx + na + nu + 1):(nx + na + nu + nd)
+    id_h  = (nx + na + 1):(nx + na + nd)
     ∂f_∂x .= @views ∇fq[ix_fq, ix_fq]
     ∂f_∂a .= @views ∇fq[ix_fq, ia_fq]
     ∂f_∂u .= @views ∇fq[ix_fq, iu_fq]
