@@ -378,7 +378,8 @@ end
         end
         Ynl, Yl
     end
-    @test all(isapprox.(Ynl, Yl, atol=1e-6))
+    
+    @test Ynl ≈ Yl atol=1e-6
 
     # test nd==0 also works with AutoFiniteDiff (does not support empty matrices):
     f2!(x0next, x0, u0, _, _) = (x0next .= x0 .+ u0)

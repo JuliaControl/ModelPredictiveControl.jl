@@ -196,64 +196,63 @@ julia> linearize!(linmodel, model, x=[20.0], u=[0.0]); linmodel.A
 """
 function linearize!(
     linmodel::LinModel, model::SimModelODE; 
-    x=(model.buffer.x.=model.x0.+model.xop), u=model.uop, d=model.dop
+    x = (model.buffer.x .= model.x0 .+ model.xop), u = model.uop, d = model.dop
 )
     nonlinmodel = model
     buffer = nonlinmodel.buffer
+    # --- store xop, uop and dop operating points ---
+    linmodel.xop .= x
+    linmodel.uop .= u
+    linmodel.dop .= d
     # --- remove the operating points of the nonlinear model (typically zeros) ---
-    x0, u0, d0, k̄, ui, di = buffer.x, buffer.u, buffer.d, buffer.k̄, buffer.ui, buffer.di
+    x0, u0, d0 = buffer.x, buffer.u, buffer.d
     x0 .= x .- nonlinmodel.xop
     u0 .= u .- nonlinmodel.uop
     d0 .= d .- nonlinmodel.dop
-    # --- compute the Jacobians at linearization points ---
+    # --- compute Jacobians, fop and yop operating points ---
     linearize_core!(linmodel, nonlinmodel, x0, u0, d0)
-    # --- compute the nonlinear model output at operating points ---
-    x0next, y0 = linmodel.buffer.x, linmodel.buffer.y
-    h!(y0, nonlinmodel, x0, d0)
-    y0 .+= nonlinmodel.yop
-    y = y0
-    # --- compute the nonlinear model next state at operating points ---
-    f!(x0next, k̄, ui, di, nonlinmodel, x0, u0, d0, u0, d0) # ZOH only
-    x0next .+= nonlinmodel.fop 
-    xnext = x0next  # xnext = f(x0,u0,d0) + fop - xop + xop = f(x0,u0,d0) + fop
-    # --- recompute x since it was modified in buffer.x ---
-    x0 .+= nonlinmodel.xop
-    x = x0
-    # --- modify the linear model operating points ---
-    linmodel.uop .= u
-    linmodel.dop .= d
-    linmodel.yop .= y
-    linmodel.xop .= x
-    linmodel.fop .= xnext
     # --- reset the state of the linear model ---
-    linmodel.x0 .= 0 # state deviation vector is always x0=0 after a linearization
+    linmodel.x0 .= 0 # state deviation vector is always x0 = 0 after a linearization
     return linmodel
 end
 
-"Call `linfunc!` function to compute the Jacobians of `model` at the linearization point."
-function linearize_core!(linmodel::LinModel, model::SimModelODE, x, u, d)
+"Compute Jacobians, `fop` and `yop` of `model` at the linearization point."
+function linearize_core!(linmodel::LinModel, model::SimModelODE, x0, u0, d0)
     xnext, y = linmodel.buffer.x, linmodel.buffer.y
     A, Bu, C, Bd, Dd = linmodel.A, linmodel.Bu, linmodel.C, linmodel.Bd, linmodel.Dd
-    cst_x = Constant(x)
-    cst_u = Constant(u)
-    cst_d = Constant(d)
+    cst_x = Constant(x0)
+    cst_u = Constant(u0)
+    cst_d = Constant(d0)
     backend = model.jacobian
-    model.linfunc!(xnext, y, A, Bu, C, Bd, Dd, backend, x, u, d, cst_x, cst_u, cst_d)
+    model.linfunc!(xnext, y, A, Bu, C, Bd, Dd, backend, x0, u0, d0, cst_x, cst_u, cst_d)
+    # --- compute fop and yop operating points ---
+    nonlinmodel = model
+    x0next, y0 = nonlinmodel.buffer.x, nonlinmodel.buffer.y
+    k̄, ui, di  = nonlinmodel.buffer.k̄, nonlinmodel.buffer.ui, nonlinmodel.buffer.di
+    f!(x0next, k̄, ui, di, nonlinmodel, x0, u0, d0, u0, d0) # ZOH only
+    h!(y0, nonlinmodel, x0, d0)
+    @show x0next, y0
+    x0next .+= nonlinmodel.fop
+    y0     .+= nonlinmodel.yop
+    xnext         = x0next  # xnext = f(x0,u0,d0) + fop - xop + xop = f(x0,u0,d0) + fop
+    linmodel.fop .= xnext
+    y             = y0
+    linmodel.yop .= y
     return nothing
 end
 
 "Compute the continuous linearization of a differential-algebraic simulation model."
 function linearize_core!(
-    linmodel::LinModel{NT}, model::SimModelDAE, x, u, d
+    linmodel::LinModel{NT}, model::SimModelDAE, x0, u0, d0
 ) where {NT<:Real}
     nx, na, nu, nd, ny = model.nx, model.na, model.nu, model.nd, model.ny
 
    
-    # === root solving q(x,a,u,d,p)=0 for a consistent initial condition ===
+    # === root solving q(x,a,u,d,p) = 0 for consistent initial condition ===
     if na > 0
-        model.x0_optim .= x
-        model.u0_optim .= u
-        model.d0_optim .= d
+        model.x0_optim .= x0
+        model.u0_optim .= u0
+        model.d0_optim .= d0
         a0var = model.optim_output[:a0var]
         a = solve!(model, model.optim_output, a0var, model.a0)
     else
@@ -266,7 +265,7 @@ function linearize_core!(
     iu_fq = (nx + na + 1):(nx + na + nu)
     id_fq = (nx + na + nu + 1):(nx + na + nu + nd)
     ẋ, q, y = model.buffer.x, model.buffer.a, model.buffer.y
-    outputs_fq, args_fq = [ẋ; q], [x; a; u; d]
+    outputs_fq, args_fq = [ẋ; q], [x0; a; u0; d0]
     function fq_args!(outputs_fq, args_fq)
         arg_x, arg_a = @views args_fq[ix_fq], args_fq[ia_fq]
         arg_u, arg_d = @views args_fq[iu_fq], args_fq[id_fq]
@@ -277,7 +276,7 @@ function linearize_core!(
     ix_h = (1):(nx)
     ia_h = (nx + 1):(nx + na)
     id_h = (nx + na + 1):(nx + na + nd)
-    outputs_h, args_h = y, [x; a; d]
+    outputs_h, args_h = y, [x0; a; d0]
     function h_args!(outputs_h, args_h)
         arg_x, arg_a, arg_d = @views args_h[ix_h], args_h[ia_h], args_h[id_h]
         out_y = outputs_h
@@ -296,8 +295,8 @@ function linearize_core!(
     h_args_prep  = prepare_jacobian(h_args!,  outputs_h,  backend, args_h;  strict)
     jacobian!(fq_args!, outputs_fq, ∇fq, fq_args_prep, backend, args_fq)
     jacobian!(h_args!,  outputs_h,  ∇h,  h_args_prep,  backend, args_h)
-    model.fq!(ẋ, q, x, a, u, d, model.p)
-    model.h!(y, x, a, d, model.p)
+    model.fq!(ẋ, q, x0, a, u0, d0, model.p)
+    model.h!(y, x0, a, d0, model.p)
 
     ∂f_∂x .= @views ∇fq[ix_fq, ix_fq]
     ∂f_∂a .= @views ∇fq[ix_fq, ia_fq]
@@ -331,26 +330,33 @@ function linearize_core!(
     C   .= ∂h_∂x .- ∂h_∂a * ∂a_∂x
     Dd  .= ∂h_∂d .- ∂h_∂a * ∂a_∂d
     fop .= ẋ
+    yop .= model.buffer.yop
     
     sys = ss(A, B, C, D)
     sys_dis = c2d(sys, model.Ts, :zoh)
 
+    # === state space matices ===
     linmodel.A   .= @views sys_dis.A
     linmodel.Bu  .= @views sys_dis.B[:, 1:nu]
     linmodel.Bd  .= @views sys_dis.B[:, (nu + 1):(nu + nd)]
     linmodel.C   .= @views sys_dis.C
     linmodel.Dd  .= @views sys_dis.D[:, (nu + 1):(nu + nd)]
+
+    # === fop and yop operating points ===
     linmodel.fop .= @views sys_dis.B[:, end]
+    linmodel.yop .= y
 
     return nothing
 end
 
-"Copy the state-space matrices of `model` to `linmodel` if `model` is already linear."
+"Copy the matrices and vectors of `model` to `linmodel` if `model` is already linear."
 function linearize_core!(linmodel::LinModel, model::LinModel, _ , _ , _ )
-    linmodel.A  .= model.A
-    linmodel.Bu .= model.Bu
-    linmodel.C  .= model.C
-    linmodel.Bd .= model.Bd
-    linmodel.Dd .= model.Dd
+    linmodel.A   .= model.A
+    linmodel.Bu  .= model.Bu
+    linmodel.C   .= model.C
+    linmodel.Bd  .= model.Bd
+    linmodel.Dd  .= model.Dd
+    linmodel.fop .= model.fop
+    linmodel.yop .= model.yop
     return nothing
 end
