@@ -207,7 +207,7 @@ function linearize(model::SimModel{NT}; kwargs...) where NT<:Real
 end
 
 """
-    linearize!(linmodel::LinModel, model::SimModelODE; <keyword arguments>) -> linmodel
+    linearize!(linmodel::LinModel, model::SimModel; <keyword arguments>) -> linmodel
 
 Linearize `model` and store the result in `linmodel` (in-place).
 
