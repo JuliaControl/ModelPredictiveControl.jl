@@ -637,4 +637,13 @@ end
     @test linmodel_fd.Bu ≈ linmodel.Bu atol=1e-3
     @test linmodel_fd.Bd ≈ linmodel.Bd atol=1e-3
     @test linmodel_fd.C ≈ linmodel.C atol=1e-3
+
+    function h_multi!(y, x, a, d, _) 
+        y .= vcat(2 .* x .+ a .+ 3 .* d, 4 .* x .- 2 .* a .+ d)
+        return nothing
+    end
+    dae_multi = NonLinModelDAE(fq!, h_multi!, Ts, 1, 1, 1, 2, 1; p=0.5)
+    linmodel_multi = linearize(dae_multi; x, u, d)
+    @test linmodel_multi.C ≈ reshape([6.0, -4.0], 2, 1)
+    @test linmodel_multi.Dd ≈ reshape([5.0, -3.0], 2, 1)
 end

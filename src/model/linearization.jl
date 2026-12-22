@@ -310,9 +310,9 @@ function linearize_core!(
     ∂q_∂a .= @views ∇fq[ia_fq, ia_fq]
     ∂q_∂u .= @views ∇fq[ia_fq, iu_fq]
     ∂q_∂d .= @views ∇fq[ia_fq, id_fq]
-    ∂h_∂x .= @views  ∇h[ix_h, ix_h]
-    ∂h_∂a .= @views  ∇h[ix_h, ia_h]
-    ∂h_∂d .= @views  ∇h[ix_h, id_h]
+    ∂h_∂x .= @views  ∇h[:, ix_h]
+    ∂h_∂a .= @views  ∇h[:, ia_h]
+    ∂h_∂d .= @views  ∇h[:, id_h]
     # --- eliminating the algebraic equation ---
     A = zeros(NT, nx, nx)
     B = zeros(NT, nx, nu + nd + 1) # the last column is fop
