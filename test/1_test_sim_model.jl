@@ -638,8 +638,9 @@ end
     @test linmodel_fd.Bd ≈ linmodel.Bd atol=1e-3
     @test linmodel_fd.C ≈ linmodel.C atol=1e-3
 
-    function h_multi!(y, x, a, d, _) 
-        y .= vcat(2 .* x .+ a .+ 3 .* d, 4 .* x .- 2 .* a .+ d)
+    function h_multi!(y, x, a, d, _ ) 
+        y[1] = 2*x[1] + 1*a[1] + 3*d[1]
+        y[2] = 4*x[1] - 2*a[1] + 1*d[1]
         return nothing
     end
     dae_multi = NonLinModelDAE(fq!, h_multi!, Ts, 1, 1, 1, 2, 1; p=0.5)
