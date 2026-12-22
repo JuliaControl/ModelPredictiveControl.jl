@@ -793,14 +793,10 @@ function correct_cov!(estim::MovingHorizonEstimator)
     estim.covestim.cov.P̂  .= estim.P̂arr_old
     try
         correct_estimate!(estim.covestim, y0marr, d0arr)
-        all(isfinite, estim.covestim.cov.P̂) || error("Arrival covariance P̄ is not finite")
-        estim.P̂arr_old .= estim.covestim.cov.P̂
         invert_cov!(estim, estim.covestim)
     catch err
         if err isa PosDefException
             @error("Arrival covariance P̄ is not positive definite: keeping the old one")
-        elseif err isa ErrorException
-            @error("Arrival covariance P̄ is not finite: keeping the old one")
         else
             rethrow()
         end
@@ -820,14 +816,10 @@ function update_cov!(estim::MovingHorizonEstimator)
     estim.covestim.cov.P̂  .= estim.P̂arr_old
     try
         update_estimate!(estim.covestim, u0arr, y0marr, d0arr)
-        all(isfinite, estim.covestim.cov.P̂) || error("Arrival covariance P̄ is not finite")
-        estim.P̂arr_old .= estim.covestim.cov.P̂
         invert_cov!(estim, estim.covestim)
     catch err
         if err isa PosDefException
             @error("Arrival covariance P̄ is not positive definite: keeping the old one")
-        elseif err isa ErrorException
-            @error("Arrival covariance P̄ is not finite: keeping the old one")
         else
             rethrow()
         end
@@ -836,18 +828,12 @@ function update_cov!(estim::MovingHorizonEstimator)
 end
 
 "Invert the covariance estimate at arrival `P̄` and store it in `estim.cov.invP̄`."
-function invert_cov!(estim::MovingHorizonEstimator, ::StateEstimator)
-    P̄ = estim.P̂arr_old
+function invert_cov!(estim::MovingHorizonEstimator, covestim::StateEstimator)
+    P̄ = covestim.cov.P̂
+    all(isfinite, P̄) || throw(PosDefException(0))
+    estim.P̂arr_old .= P̄
     estim.cov.invP̄ .= P̄
-    try
-        inv!(estim.cov.invP̄)
-    catch err
-        if err isa PosDefException
-            @error("Arrival covariance P̄ is not invertible: keeping the old one")
-        else
-            rethrow()
-        end
-    end
+    inv!(estim.cov.invP̄)
     return nothing
 end
 "Do nothing if `covestim` is a [`SteadyKalmanFilter`]."

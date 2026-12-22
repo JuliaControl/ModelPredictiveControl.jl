@@ -1709,21 +1709,18 @@ end
     )
     @test mhe.P̂arr_old ≈ P̂arr_old_copy
     @test mhe.cov.invP̄ ≈ invP̄_copy
-    @test_logs(
-        (:error, "Arrival covariance P̄ is not invertible: keeping the old one"), 
-        ModelPredictiveControl.invert_cov!(mhe, mhe.covestim)
-    )
+    @test_throws PosDefException ModelPredictiveControl.invert_cov!(mhe, mhe.covestim)
     mhe.P̂arr_old[1, 1] = Inf # Inf to trigger fallback
     P̂arr_old_copy = deepcopy(mhe.P̂arr_old)
     invP̄_copy = deepcopy(mhe.cov.invP̄)
     @test_logs(
-        (:error, "Arrival covariance P̄ is not finite: keeping the old one"), 
+        (:error, "Arrival covariance P̄ is not positive definite: keeping the old one"), 
         preparestate!(mhe, [50, 30], [5])
     )
     @test mhe.P̂arr_old ≈ P̂arr_old_copy
     @test mhe.cov.invP̄ ≈ invP̄_copy
     @test_logs(
-        (:error, "Arrival covariance P̄ is not finite: keeping the old one"), 
+        (:error, "Arrival covariance P̄ is not positive definite: keeping the old one"), 
         updatestate!(mhe, [10, 50], [50, 30], [5])   
     )
     @test mhe.P̂arr_old ≈ P̂arr_old_copy
