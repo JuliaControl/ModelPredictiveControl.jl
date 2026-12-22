@@ -229,8 +229,8 @@ LinModel with a sample time Ts = 0.5 s:
 ```
 """
 function LinModel(sys::TransferFunction, Ts::Union{Real,Nothing} = nothing; kwargs...) 
-    sys_min = ss(sys) # minreal is automatically called during conversion
-    return LinModel(sys_min, Ts; kwargs...)
+    sys_min = ss(sys)
+    return LinModel(sys_min, Ts; kwargs...) # minreal is called inside this constructor
 end
 
 
@@ -259,6 +259,13 @@ optional parameter `NT` explicitly set the number type of vectors (default to `F
 """
 LinModel{NT}(A, Bu, C, Bd, Dd, Ts, unit) where NT<:Real
 LinModel(A, Bu, C, Bd, Dd, Ts, unit="s") = LinModel{Float64}(A, Bu, C, Bd, Dd, Ts, unit)
+
+"""
+    LinModel(model::SimModel; x=model.x0+model.xop, u=model.uop, d=model.dop)
+
+Call [`linearize(model; x, u, d)`](@ref) and return the resulting linear model.
+"""
+LinModel(model::SimModel; kwargs...) = linearize(model; kwargs...)
 
 function validate_transcription(::LinModel, ::CollocationMethod)
     throw(ArgumentError("Collocation methods are not supported for LinModel."))
