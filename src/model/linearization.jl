@@ -8,7 +8,7 @@ Return `linfunc!` function that computes Jacobians of `f!` and `h!` functions.
 The linearization function for ordinary differential equation (DAE) systems compute the 
 Jacobians of the discrete-time system. The function has the following signature: 
 ```
-    linfunc!(xnext, y, A, Bu, C, Bd, Dd, backend, x, u, d, cst_x, cst_u, cst_d) -> nothing
+    linfunc!(xnext, y, A, Bu, C, Bd, Dd, backend, x, u, d) -> nothing
 ```
 and it should modifies in-place all the arguments before `backend`. The `backend` argument
 is an `AbstractADType` object from `DifferentiationInterface`. The `cst_x`, `cst_u` and 
@@ -17,43 +17,42 @@ is an `AbstractADType` object from `DifferentiationInterface`. The `cst_x`, `cst
 function get_linearization_func(
     NT, f!::F, h!::H, Ts, nu, nx, ny, nd, p, solver, backend
 ) where {F<:Function, H<:Function}
-    function f_x!(xnext, x, u, d, k̄, ui, di)
-        return solver_f!(xnext, k̄, ui, di, f!, Ts, solver, x, u, d, u, d, p) # ZOH only
+    ix_f = ix_h = 1:nx
+    iu_f = (nx + 1):(nx + nu)
+    id_f = (nx + nu + 1):(nx + nu + nd)
+    id_h = (nx + 1):(nx + nd)
+    function f_arg!(xnext, args, k̄, ui, di)
+        x, u, d = @views args[ix_f], args[iu_f], args[id_f]
+        solver_f!(xnext, k̄, ui, di, f!, Ts, solver, x, u, d, u, d, p)
+        return nothing
     end
-    function f_u!(xnext, u, x, d, k̄, ui, di)
-        return solver_f!(xnext, k̄, ui, di, f!, Ts, solver, x, u, d, u, d, p) # ZOH only
+    function h_args!(y, args)
+        x, d = @views args[ix_h], args[id_h]
+        h!(y, x, d, p)
+        return nothing
     end
-    function f_d!(xnext, d, x, u, k̄, ui, di)
-        return solver_f!(xnext, k̄, ui, di, f!, Ts, solver, x, u, d, u, d, p) # ZOH only
-    end
-    h_x!(y, x, d) = h!(y, x, d, p)
-    h_d!(y, d, x) = h!(y, x, d, p)
-    strict  = Val(true)
-    xnext = zeros(NT, nx)
-    y = zeros(NT, ny)
-    x = zeros(NT, nx)
-    u = zeros(NT, nu)
-    d = zeros(NT, nd)
-    k̄ = zeros(NT, nx*(solver.ni+1))
-    ui, di = zeros(NT, nu), zeros(NT, nd)
+    strict = Val(true)
+    xnext, y = zeros(NT, nx), zeros(NT, ny)
+    args_f, args_h = zeros(NT, nx + nu + nd), zeros(NT, nx + nd)
+    ∇f, ∇h = zeros(NT, nx, nx + nu + nd), zeros(NT, ny, nx + nd)
+    k̄, ui, di = zeros(NT, nx*(solver.ni+1)), zeros(NT, nu), zeros(NT, nd)
     f_cache = (Cache(k̄), Cache(ui), Cache(di))
-    cst_x = Constant(rand(NT, nx))
-    cst_u = Constant(rand(NT, nu))
-    cst_d = Constant(rand(NT, nd))
-    A_prep  = prepare_jacobian(f_x!, xnext, backend, x, cst_u, cst_d, f_cache...; strict)
-    Bu_prep = prepare_jacobian(f_u!, xnext, backend, u, cst_x, cst_d, f_cache...; strict)
-    Bd_prep = prepare_jacobian(f_d!, xnext, backend, d, cst_x, cst_u, f_cache...; strict)
-    C_prep  = prepare_jacobian(h_x!, y,     backend, x, cst_d                ; strict)
-    Dd_prep = prepare_jacobian(h_d!, y,     backend, d, cst_x                ; strict)
-    function linfunc!(xnext, y, A, Bu, C, Bd, Dd, backend, x, u, d, cst_x, cst_u, cst_d)
+    f_prep = prepare_jacobian(f_arg!, xnext, backend, args_f, f_cache...; strict)
+    h_prep = prepare_jacobian(h_args!, y, backend, args_h; strict)
+    function linfunc!(xnext, y, A, Bu, C, Bd, Dd, backend, x, u, d)
         # all the arguments before `backend` are mutated in this function
-        jacobian!(f_x!, xnext, A,  A_prep,  backend, x, cst_u, cst_d, f_cache...)
-        jacobian!(f_u!, xnext, Bu, Bu_prep, backend, u, cst_x, cst_d, f_cache...)
-        jacobian!(h_x!, y,     C,  C_prep,  backend, x, cst_d)
-        if nd > 0
-            jacobian!(f_d!, xnext, Bd, Bd_prep, backend, d, cst_x, cst_u, f_cache...)
-            jacobian!(h_d!, y,     Dd, Dd_prep, backend, d, cst_x)
-        end
+        args_f[ix_f] .= x
+        args_f[iu_f] .= u
+        args_f[id_f] .= d
+        args_h[ix_h] .= x
+        args_h[id_h] .= d
+        jacobian!(f_arg!, xnext, ∇f, f_prep, backend, args_f, f_cache...)
+        jacobian!(h_args!, y, ∇h, h_prep, backend, args_h)
+        A  .= @views ∇f[:, ix_f]
+        Bu .= @views ∇f[:, iu_f]
+        Bd .= @views ∇f[:, id_f]
+        C  .= @views ∇h[:, ix_h]
+        Dd .= @views ∇h[:, id_h]
         return nothing
     end
     return linfunc!
@@ -76,10 +75,8 @@ is an `AbstractADType` object from `DifferentiationInterface`.
 function get_dae_linearization_func(
     NT, fq!::FQ, h!::H, nx, na, nu, nd, ny, p, backend
 ) where {FQ<:Function, H<:Function}
-    ix_fq = (1):(nx)
-    ix_h  = (1):(nx)
-    ia_fq = (nx + 1):(nx + na)
-    ia_h  = (nx + 1):(nx + na)
+    ix_fq = ix_h = 1:nx
+    ia_fq = ia_h = (nx + 1):(nx + na)
     iu_fq = (nx + na + 1):(nx + na + nu)
     id_fq = (nx + na + nu + 1):(nx + na + nu + nd)
     id_h  = (nx + na + 1):(nx + na + nd)
@@ -254,11 +251,7 @@ function linearize_core!(linmodel::LinModel, model::SimModelODE, x0, u0, d0)
     xnext, y = linmodel.buffer.x, linmodel.buffer.y
     # --- compute Jacobians ---
     A, Bu, C, Bd, Dd = linmodel.A, linmodel.Bu, linmodel.C, linmodel.Bd, linmodel.Dd
-    cst_x = Constant(x0)
-    cst_u = Constant(u0)
-    cst_d = Constant(d0)
-    backend = model.jacobian
-    model.linfunc!(xnext, y, A, Bu, C, Bd, Dd, backend, x0, u0, d0, cst_x, cst_u, cst_d)
+    model.linfunc!(xnext, y, A, Bu, C, Bd, Dd, model.jacobian, x0, u0, d0)
     # --- compute fop and yop operating points ---
     nonlinmodel, x0next, y0 = model, xnext, y
     k̄, ui, di  = nonlinmodel.buffer.k̄, nonlinmodel.buffer.ui, nonlinmodel.buffer.di
@@ -304,10 +297,8 @@ function linearize_core!(
     ∂q_∂x, ∂q_∂a, ∂q_∂d = zeros(NT, na, nx), zeros(NT, na, na), zeros(NT, na, nd)
     ∂h_∂x, ∂h_∂a, ∂h_∂d = zeros(NT, ny, nx), zeros(NT, ny, na), zeros(NT, ny, nd)
     ∂f_∂u, ∂q_∂u        = zeros(NT, nx, nu), zeros(NT, na, nu)
-    ix_fq = (1):(nx)
-    ix_h  = (1):(nx)
-    ia_fq = (nx + 1):(nx + na)
-    ia_h  = (nx + 1):(nx + na)
+    ix_fq = ix_h = 1:nx
+    ia_fq = ia_h = (nx + 1):(nx + na)
     iu_fq = (nx + na + 1):(nx + na + nu)
     id_fq = (nx + na + nu + 1):(nx + na + nu + nd)
     id_h  = (nx + na + 1):(nx + na + nd)
