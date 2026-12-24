@@ -203,10 +203,10 @@ See also [`NonLinModel`](@ref) for ODEs.
 - `optim_output=JuMP.Model(Ipopt.Optimizer)`: nonlinear optimizer for [`evaloutput`](@ref),
    provided as a [`JuMP.Model`](@extref) object (default to [`Ipopt`](https://github.com/jump-dev/Ipopt.jl) optimizer).
 - `jacobian=AutoForwardDiff()`: an `AbstractADType` backend for the Jacobian of the
-   nonlinear constraints, see [`DifferentiationInterface` doc](@extref DifferentiationInterface List)
+   nonlinear constraints, and also when [`linearize`](@ref) is called, see [`DifferentiationInterface` doc](@extref DifferentiationInterface List).
 - `hessian=false`: an `AbstractADType` backend or `Bool` for the Hessian of the Lagrangian, 
    see `jacobian` above for the options. The default `false` skip it and use the
-    quasi-Newton method of `optim` (see Extended Help).
+   quasi-Newton method of `optim` (see Extended Help).
 - `unit="s"`: time unit shown in plots x-label suffix (no underlying time data conversion).
 
 # Examples
