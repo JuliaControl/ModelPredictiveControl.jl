@@ -468,3 +468,63 @@ T = @elapsed simNMPC(nmpc, plant, N2, ry; x_0=[0.07, 0.04], x̂_0)
 end # hide
 println("Total optimization and simulation time for $N2 time steps: $T s")
 ```
+
+## Adaptive Linear Model Predictive Control
+
+The same successive linearization approach can be used with a [`LinMPC`](@ref). We
+linearize the original, non-augmented plant model online and use an input integrator in the
+[`KalmanFilter`](@ref) to reject the unmeasured change in acid feed concentration:
+
+```@example 1
+linmodel = linearize(plant; x=[0.07, 0.04], u=[10], d=[10])
+kf = Kalman
+Filter(
+    linmodel; σQ=σQ[1:2], σR, nint_u=[1], σQint_u=[0.1], verify_obsv=false
+)
+linmpc = LinMPC(kf; Hp=8, Hc=2, Nwt=[5.0])
+linmpc = setconstraint!(linmpc, ymin=[6], ymax=[8], umin=[0], umax=[20])
+```
+
+We simulate the linear MPC with the same plant, setpoint, and disturbances as above. The
+model is relinearized after each control move and before updating the state estimate:
+
+```@example 1
+function simSLinMPC(mpc, nonlinmodel, plant, N, ry; x_0, x̂_0)
+    ny, nd = plant.ny, plant.nd
+    Y_data, U_data, D_data = zeros(ny, N), zeros(nu, N), zeros(nd, N)
+    Ry_data = zeros(ny, N)
+    c_Ain_0 = plant.p[1]
+    setstate!(plant, x_0)
+    d = [10.0]
+    y = evaloutput(plant, d)
+    initstate!(mpc, [10], y, d)
+    setstate!(mpc, x̂_0)
+    for i=1:N
+        c_Ain = i ≤ (2N÷3) ? c_Ain_0 : (c_Ain_0 + 0.01)
+        plant.p[1] = c_Ain
+        y = evaloutput(plant, d)
+        x̂ = preparestate!(mpc, y, d)
+        u = moveinput!(mpc, ry, d)
+        linmodel = linearize(nonlinmodel; x=x̂[1:2], u, d)
+        setmodel!(mpc, linmodel)
+        Y_data[:, i], U_data[:, i], D_data[:, i], Ry_data[:, i] = y, u, d, ry
+        dnext = i+1 ≤ (1N÷3) ? [10.0] : [12.0]
+        updatestate!(plant, u, d; dnext)
+        updatestate!(mpc, u, y, d)
+        d = dnext
+    end
+    plant.p[1] = c_Ain_0
+    return SimResult(mpc, U_data, Y_data, D_data; plant, Ry_data)
+end
+nothing # hide
+```
+
+We warm up the simulation to exclude compilation time, then compare total execution times:
+
+```@example 1
+res = simSLinMPC(linmpc, plant, plant, N2, ry; x_0=[0.07, 0.04], x̂_0) # hide
+plot(res) |> display
+T_slin = @elapsed simSLinMPC(linmpc, plant, plant, N2, ry; x_0=[0.07, 0.04], x̂_0)
+println("Total successive linearization and simulation time for $N2 time steps: $T_slin s")
+println("Speedup over nonlinear MPC: $(round(T / T_slin, digits=1))×")
+```
